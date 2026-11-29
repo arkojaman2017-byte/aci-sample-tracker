@@ -1024,117 +1024,13 @@
       e.preventDefault();
       const uid = (document.getElementById('loginUserId').value || '').trim().toLowerCase();
       const pw = document.getElementById('loginPassword').value || '';
-      const found = demoUsers.find((u) => String(u.userId || '').toLowerCase() === uid && u.password === pw);
+      const found = DEMO_USERS.find((u) => String(u.userId || '').toLowerCase() === uid && u.password === pw);
       if (!found) {
         showToast('Invalid User ID or Password.', 'warning');
         return;
       }
       currentUser = {
         id: found.id,
-        userId: found.userId,
-        name: found.name,
-        role: found.role
-      };
-      try {
-        sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
-      } catch (err) {}
-      enterDashboard();
-      showToast(`Welcome, ${found.name}!`, 'success');
-    }
-
-    function openCredentialsModal() {
-      const sel = document.getElementById('credAccountSelect');
-      if (!sel) return;
-      const targetId = currentUser?.id || demoUsers[0]?.id;
-      sel.innerHTML = demoUsers.map((u) => (
-        `<option value="${escapeHtml(u.id)}" ${u.id === targetId ? 'selected' : ''}>${escapeHtml(u.name)} (${escapeHtml(u.userId)})</option>`
-      )).join('');
-      onSelectCredentialAccount(targetId);
-
-      const modal = document.getElementById('credentialsModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeCredentialsModal() {
-      const modal = document.getElementById('credentialsModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function onSelectCredentialAccount(accId) {
-      const acc = demoUsers.find((u) => u.id === accId);
-      if (!acc) return;
-      document.getElementById('credNewUserId').value = acc.userId || '';
-      document.getElementById('credNewPassword').value = acc.password || '';
-    }
-
-    function handleSaveCredentials(e) {
-      e.preventDefault();
-      const accId = document.getElementById('credAccountSelect').value;
-      const newUid = (document.getElementById('credNewUserId').value || '').trim();
-      const newPw = document.getElementById('credNewPassword').value || '';
-
-      if (!newUid || !newPw) {
-        showToast('User ID and Password cannot be empty.', 'warning');
-        return;
-      }
-
-      const duplicate = demoUsers.some(
-        (u) => u.id !== accId && String(u.userId || '').toLowerCase() === newUid.toLowerCase()
-      );
-      if (duplicate) {
-        showToast('This User ID is already used by another account.', 'warning');
-        return;
-      }
-
-      const idx = demoUsers.findIndex((u) => u.id === accId);
-      if (idx === -1) return;
-
-      demoUsers[idx] = {
-        ...demoUsers[idx],
-        userId: newUid,
-        password: newPw
-      };
-
-      if (currentUser && currentUser.id === accId) {
-        currentUser.userId = newUid;
-        try {
-          sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
-        } catch (err) {}
-      }
-
-      persistAll();
-      renderQuickDemoAccounts();
-      closeCredentialsModal();
-      showToast(`Updated ID & Password for ${demoUsers[idx].name}.`, 'success');
-    }
-
-    function resetDefaultCredentials() {
-      demoUsers = DEFAULT_DEMO_USERS.map((u) => ({ ...u }));
-      persistAll();
-      renderQuickDemoAccounts();
-      const accId = document.getElementById('credAccountSelect')?.value || demoUsers[0]?.id;
-      onSelectCredentialAccount(accId);
-      showToast('Default User IDs & Passwords restored.', 'info');
-    }
-    }
-
-    function autofillAccount(userId, password) {
-      document.getElementById('loginUserId').value = userId;
-      document.getElementById('loginPassword').value = password;
-    }
-
-    function handleLogin(e) {
-      e.preventDefault();
-      const uid = (document.getElementById('loginUserId').value || '').trim().toLowerCase();
-      const pw = document.getElementById('loginPassword').value || '';
-      const found = DEMO_USERS.find((u) => u.userId === uid && u.password === pw);
-      if (!found) {
-        showToast('Invalid User ID or Password.', 'warning');
-        return;
-      }
-      currentUser = {
         userId: found.userId,
         name: found.name,
         role: found.role
