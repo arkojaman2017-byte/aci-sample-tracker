@@ -1,6 +1,11 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Import Sample Tracker &amp; Clearing Bill</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* Base typography & background styling */
     body {
       font-family: 'Times New Roman', Times, serif;
       background:
@@ -16,10 +21,73 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .font-mono {
+    .font-mono,
+    .bill-num-input {
       font-family: 'Times New Roman', Times, serif;
     }
-<!-- ... existing code ... -->
+
+    .bill-sheet {
+      background: #ffffff;
+      border: 1.5px solid #334155;
+      border-radius: 10px;
+      padding: 16px 20px;
+      box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.14);
+    }
+
+    .bill-meta-table,
+    .bill-charges-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .bill-meta-table th,
+    .bill-meta-table td {
+      border: 1px solid #64748b;
+      padding: 4px 7px;
+      font-size: 11.5px;
+      line-height: 1.3;
+      vertical-align: middle;
+    }
+
+    .bill-meta-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+      text-align: left;
+      color: #0f172a;
+      width: 17%;
+    }
+
+    .bill-charges-table th,
+    .bill-charges-table td {
+      border: 1px solid #64748b;
+      padding: 3px 6px;
+      font-size: 11px;
+      line-height: 1.25;
+      vertical-align: middle;
+    }
+
+    .bill-charges-table thead th {
+      background: #e2e8f0;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: center;
+    }
+
+    .bill-group-row td {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #1e293b;
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+    }
+
+    .bill-total-row td {
+      background: #eef2ff;
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 11.5px;
+    }
+
     .bill-num-input {
       width: 100%;
       text-align: right;
@@ -27,30 +95,545 @@
       background: transparent;
       padding: 1px 3px;
       border-radius: 4px;
-      font-family: 'Times New Roman', Times, serif;
       font-size: 11px;
     }
-<!-- ... existing code ... -->
+
+    .bill-num-input:hover,
+    .bill-num-input:focus {
+      border-color: #6366f1;
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .bill-text-input {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 11.5px;
+    }
+
+    .bill-text-input:hover,
+    .bill-text-input:focus {
+      border-color: #6366f1;
+      background: #f8fafc;
+      outline: none;
+    }
+
+    .bill-hidden-row {
+      display: none !important;
+    }
+
+    .rtgs-select {
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      padding: 1px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #f8fafc;
+      color: #0f172a;
+      cursor: pointer;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 7mm;
+    }
+
     @media print {
       body {
         background: #ffffff !important;
         font-family: 'Times New Roman', Times, serif !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
       input, select, button, textarea, table {
         font-family: 'Times New Roman', Times, serif !important;
       }
       .no-print,
-<!-- ... existing code ... -->
+      #loginScreen,
+      #toastBanner,
+      #detailsModal,
+      #webShareModal,
+      #topNavbar,
+      #sheet1Panel,
+      #cbToolbar {
+        display: none !important;
+      }
+      #appContainer {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      #sheet2Panel {
+        display: block !important;
+      }
+      #cbSheetContainer {
+        display: block !important;
+      }
+      .bill-sheet {
+        border: 1px solid #334155 !important;
+        box-shadow: none !important;
+        padding: 6px 8px !important;
+        border-radius: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .bill-charges-table th,
+      .bill-charges-table td,
+      .bill-meta-table th,
+      .bill-meta-table td {
+        padding: 1.5px 4px !important;
+        font-size: 8.5px !important;
+        line-height: 1.15 !important;
+      }
+      .bill-num-input,
+      .bill-text-input,
+      .rtgs-select {
+        border: none !important;
+        background: transparent !important;
+        font-size: 8.5px !important;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div id="toastBanner" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg border transition-all"></div>
+
+  <!-- Login Screen -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-7 space-y-6">
+      <div class="space-y-1.5 text-center">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+          Commercial &amp; Customs Operations
+        </span>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Import Sample Tracker</h1>
+        <p class="text-sm text-slate-500">Sign in to manage sample consignments, clearing bills, and adjustments.</p>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label for="loginUserId" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">User ID</label>
+          <input id="loginUserId" type="text" required autocomplete="username" class="w-full rounded-xl border border-slate-300 bg-amber-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white outline-none" placeholder="Enter User ID" />
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" class="w-full rounded-xl border border-slate-300 bg-amber-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white outline-none" placeholder="Enter Password" />
+        </div>
+        <button type="submit" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 text-sm shadow-sm transition cursor-pointer">
+          Sign In to Dashboard
+        </button>
+      </form>
+
+      <div class="border-t border-slate-100 pt-4 space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Quick Demo Accounts (Click to Autofill)</div>
+        <div class="grid grid-cols-1 gap-2 text-xs">
+          <button type="button" onclick="autofillAccount('moniruzzaman', 'Monir@2026')" class="flex items-center justify-between rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 px-3 py-2 text-left transition cursor-pointer">
+            <div>
+              <div class="font-bold text-slate-800">Moniruzzaman</div>
+              <div class="text-slate-500">Assistant Commercial Officer, Self C&amp;F, Dhaka</div>
+            </div>
+            <span class="text-indigo-600 font-semibold">Autofill</span>
+          </button>
+          <button type="button" onclick="autofillAccount('abukawsar', 'Kawsar@2026')" class="flex items-center justify-between rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 px-3 py-2 text-left transition cursor-pointer">
+            <div>
+              <div class="font-bold text-slate-800">Md. Abu Kawsar</div>
+              <div class="text-slate-500">Manager-Self C&amp;F, Dhaka</div>
+            </div>
+            <span class="text-indigo-600 font-semibold">Autofill</span>
+          </button>
+          <button type="button" onclick="autofillAccount('shahedkabir', 'Shahed@2026')" class="flex items-center justify-between rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 px-3 py-2 text-left transition cursor-pointer">
+            <div>
+              <div class="font-bold text-slate-800">Shahed Kabir</div>
+              <div class="text-slate-500">Manager, Commercial</div>
+            </div>
+            <span class="text-indigo-600 font-semibold">Autofill</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application -->
+  <div id="appContainer" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <header id="topNavbar" class="bg-white rounded-2xl border border-slate-200 shadow-xs px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 no-print">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Import Sample Tracker &amp; Clearing Bill</h1>
+          <span id="activeUserBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
+        </div>
+        <p class="text-xs text-slate-500">Job numbering format: <span class="font-bold text-slate-700">SAM/00001/2026</span> • Clearing bill generated automatically when Delivery Date is set.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tabBtnSheet1" type="button" onclick="switchSheet('sheet1')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer">
+          Sheet 1: Sample Tracker
+        </button>
+        <button id="tabBtnSheet2" type="button" onclick="switchSheet('sheet2')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition inline-flex items-center gap-2 cursor-pointer">
+          <span>Sheet 2: Clearing Bill</span>
+          <span id="deliveredCountBadge" class="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">0</span>
+        </button>
+        <button type="button" onclick="exportCsvReport()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50 border border-slate-300 transition cursor-pointer">
+          Export CSV
+        </button>
+        <button type="button" onclick="openWebShareModal()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer">
+          Web Share
+        </button>
+        <button type="button" onclick="handleLogout()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 no-print">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Total Samples</div>
+        <div id="sumTotalSamples" class="mt-1 text-xl font-bold text-slate-900">0</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Delivered Bills</div>
+        <div id="sumDelivered" class="mt-1 text-xl font-bold text-emerald-700">0</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Total Duty &amp; Tax</div>
+        <div id="sumTotalDuty" class="mt-1 text-xl font-bold text-slate-900">0.00</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Total Clearing Bill</div>
+        <div id="sumTotalBill" class="mt-1 text-xl font-bold text-indigo-700">0.00</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Adjustment Amount</div>
+        <div id="sumTotalAdjusted" class="mt-1 text-xl font-bold text-emerald-700">0.00</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+        <div class="text-[11px] font-bold uppercase text-slate-400">Transfer Sum (Excl. Duty)</div>
+        <div id="sumPendingAdjusted" class="mt-1 text-xl font-bold text-amber-700">0.00</div>
+      </div>
+    </section>
+
+    <!-- SHEET 1: SAMPLE TRACKER -->
+    <section id="sheet1Panel" class="space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="formHeading" class="text-lg font-bold text-slate-900">Add New Sample Consignment</h2>
+            <p class="text-xs text-slate-500">Duty &amp; tax components auto-sum into Total Duty &amp; Tax. Adding a Delivery Date unlocks its Clearing Bill in Sheet 2.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500">Next Job No:</span>
+            <span id="previewJobNumber" class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200">SAM/00001/2026</span>
+          </div>
+        </div>
+
+        <form id="sampleForm" onsubmit="handleSampleSubmit(event)" class="space-y-4">
+          <input type="hidden" id="editingJobNumber" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Job Number</label>
+              <input id="f_jobNumber" type="text" readonly class="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 font-bold text-slate-700" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Courier Name *</label>
+              <input id="f_courierName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="DHL / FedEx / UPS" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Courier / AWB No *</label>
+              <input id="f_courierNumber" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="AWB-102938" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Business Name *</label>
+              <input id="f_businessName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="ACI Pharmaceuticals Ltd." />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">VAT Number</label>
+              <input id="f_vatNumber" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="000123456-0102" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">IRC Number</label>
+              <input id="f_ircNumber" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="IRC-998877" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">C&amp;F Name</label>
+              <input id="f_cnfName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" value="Self C&amp;F, Dhaka" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Cargo Arrival Date</label>
+              <input id="f_cargoArrivalDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-slate-700 mb-1">Goods / Sample Description *</label>
+              <input id="f_goodsName" type="text" required class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="API Reference Standard / Packaging Sample" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Doc Received Date</label>
+              <input id="f_docReceivedDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">BOE No</label>
+              <input id="f_boeNo" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="C-445566" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">BOE Date</label>
+              <input id="f_boeDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Invoice No</label>
+              <input id="f_invoiceNo" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="INV-2026-01" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Invoice Value</label>
+              <input id="f_invoiceValue" type="number" step="0.01" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Customs Approval Val</label>
+              <input id="f_customsApprovalValue" type="number" step="0.01" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Assessable Value</label>
+              <input id="f_assessableValue" type="number" step="0.01" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Duty Payment Type</label>
+              <select id="f_dutyPaymentType" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2">
+                <option value="Bank / Transfer">Bank / Transfer</option>
+                <option value="Cash / Pay Order">Cash / Pay Order</option>
+                <option value="Duty Free / Exempt">Duty Free / Exempt</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">CD</label>
+              <input id="f_cdTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">RD</label>
+              <input id="f_rdTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">SD</label>
+              <input id="f_sdTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">VAT</label>
+              <input id="f_vatTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">AIT</label>
+              <input id="f_aitTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">AT</label>
+              <input id="f_atTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Global Tax</label>
+              <input id="f_globalTax" type="number" step="0.01" oninput="recalcFormDutyTotal()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-right" placeholder="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Total Duty &amp; Tax</label>
+              <input id="f_totalDutyTax" type="number" step="0.01" readonly class="w-full rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-right font-bold text-indigo-900" value="0.00" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Duty Payment Date</label>
+              <input id="f_dutyPaymentDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-emerald-800 mb-1">Delivery Date</label>
+              <input id="f_deliveryDate" type="date" class="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Purchase Officer</label>
+              <input id="f_purchaseName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="Requester / Purchase Name" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Receiver Name</label>
+              <input id="f_receiverName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="Sample Receiver" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Bill Submit Date</label>
+              <input id="f_billSubmitDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Adjustment Date</label>
+              <input id="f_adjustedDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-4">
+              <label class="block font-semibold text-slate-700 mb-1">Remarks / Comment</label>
+              <input id="f_remark" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" placeholder="Any note or remarks..." />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="resetSampleForm()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              Clear Form
+            </button>
+            <button type="submit" id="submitSampleBtn" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer">
+              Save Sample Record
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <input id="searchInput" type="text" oninput="renderTrackerTable()" placeholder="Search Job No, Business, BOE, Courier, Goods, Remarks..." class="w-full sm:w-80 rounded-xl border border-slate-300 px-3.5 py-2 text-xs focus:border-indigo-500 outline-none" />
+            <select id="statusFilter" onchange="renderTrackerTable()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+              <option value="ALL">All Records</option>
+              <option value="DELIVERED">Delivered (Bill Ready)</option>
+              <option value="PENDING_DELIVERY">Pending Delivery</option>
+              <option value="ADJUSTED">Adjusted</option>
+              <option value="UNADJUSTED">Unadjusted</option>
+              <option value="APPROVED_BILL">Approved Bills</option>
+            </select>
+          </div>
+          <div id="tableCountLabel" class="text-xs font-semibold text-slate-500">Showing 0 records</div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-700 uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Job No</th>
+                <th class="px-3 py-2.5">Business &amp; Goods</th>
+                <th class="px-3 py-2.5">Courier, VAT &amp; BOE</th>
+                <th class="px-3 py-2.5">C&amp;F &amp; Duty Type</th>
+                <th class="px-3 py-2.5 text-right">Clearing Bill</th>
+                <th class="px-3 py-2.5 text-right">Adjustment Amt</th>
+                <th class="px-3 py-2.5 text-center">Adj. Date</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-center no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trackerTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHEET 2: CLEARING BILL -->
+    <section id="sheet2Panel" class="hidden space-y-4">
+      <div id="cbToolbar" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label for="cbJobSelector" class="text-xs font-bold text-slate-700">Select Delivered Job:</label>
+          <select id="cbJobSelector" onchange="onSelectBillJob(this.value)" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 min-w-[240px]"></select>
+          <span id="cbApprovalBadge" class="px-2.5 py-1 rounded-full text-xs font-bold border"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" onclick="addCustomParticularRow()" class="px-3 py-2 rounded-xl font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer">
+            + Add Particular
+          </button>
+          <button type="button" id="toggleAllRowsBtn" onclick="toggleShowAllChargeRows()" class="px-3 py-2 rounded-xl font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">
+            Hide Empty Rows
+          </button>
+          <button type="button" onclick="saveCurrentClearingBill('save')" class="px-3.5 py-2 rounded-xl font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+            Save Bill
+          </button>
+          <button type="button" onclick="updateBillApprovalStatus('Pending Approval')" class="px-3 py-2 rounded-xl font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 cursor-pointer">
+            Submit Approval
+          </button>
+          <button type="button" onclick="updateBillApprovalStatus('Approved')" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+            Approve
+          </button>
+          <button type="button" onclick="updateBillApprovalStatus('Rejected')" class="px-3 py-2 rounded-xl font-semibold bg-rose-100 hover:bg-rose-200 text-rose-800 cursor-pointer">
+            Reject
+          </button>
+          <button type="button" onclick="printSinglePageBill()" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">
+            Print Clearing Bill
+          </button>
+        </div>
+      </div>
+
+      <div id="cbEmptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+        <h3 class="text-base font-bold text-slate-800">No Delivered Sample Consignment Available</h3>
+        <p class="text-xs text-slate-500">Enter a <strong>Delivery Date</strong> on any sample record in Sheet 1 to generate its Clearing Bill here.</p>
+      </div>
+
+      <div id="cbSheetContainer" class="bill-sheet space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between border-b-2 border-slate-800 pb-2 gap-2">
+          <div>
+            <h2 class="text-lg font-bold uppercase tracking-wide text-slate-900">Clearing &amp; Forwarding Bill (Import Sample)</h2>
+            <p class="text-[11px] text-slate-600">Commercial &amp; Customs Operations • Self C&amp;F, Dhaka</p>
+          </div>
+          <div class="text-xs space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-700">Bill / Job No:</span>
+              <span id="cbDisplayJobNo" class="font-bold text-indigo-800"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="cbBillingDate" class="font-bold text-slate-700">Billing Date:</label>
+              <input id="cbBillingDate" type="date" onchange="saveCurrentClearingBill('silent')" class="rounded border border-slate-300 px-2 py-0.5 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <table class="bill-meta-table">
+          <tbody>
+            <tr>
+              <th>Business Name</th>
+              <td id="cbBusinessName" class="font-bold"></td>
+              <th>Courier &amp; AWB</th>
+              <td id="cbCourierInfo"></td>
+            </tr>
+            <tr>
+              <th>Goods Name</th>
+              <td id="cbGoodsName" colspan="3" class="font-semibold"></td>
+            </tr>
+            <tr>
+              <th>BOE No &amp; Date</th>
+              <td id="cbBoeInfo"></td>
+              <th>Invoice No &amp; Val</th>
+              <td id="cbInvoiceInfo"></td>
+            </tr>
+            <tr>
+              <th>VAT / IRC No</th>
+              <td id="cbVatIrcInfo"></td>
+              <th>Duty &amp; Delivery</th>
+              <td id="cbDutyDeliveryInfo"></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="bill-charges-table">
+          <thead>
+            <tr>
+              <th style="width: 6%;">SL</th>
+              <th style="width: 46%;">Particulars</th>
+              <th style="width: 16%;">Cash (BDT)</th>
+              <th style="width: 16%;">Bank / Transfer (BDT)</th>
+              <th style="width: 16%;">Total (BDT)</th>
+            </tr>
+          </thead>
+          <tbody id="cbChargesBody"></tbody>
+        </table>
+
         <!-- Bill Comment / Remarks -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 border border-slate-300 rounded-lg px-3 py-2 bg-slate-50/60 text-xs">
           <label for="cbBillRemarks" class="font-bold text-slate-700 shrink-0">Bill Comment / Remarks:</label>
-          <input
-            id="cbBillRemarks"
-            type="text"
-            oninput="syncBillCommentToRecord(this.value)"
-            placeholder="Delivery remarks or bill comment..."
-            class="w-full bg-transparent text-slate-800 focus:outline-none"
-          />
+          <input id="cbBillRemarks" type="text" oninput="syncBillCommentToRecord(this.value)" placeholder="Delivery remarks or bill comment..." class="w-full bg-transparent text-slate-800 focus:outline-none" />
+        </div>
+
+        <!-- Approver Remarks -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border border-slate-300 rounded-lg px-3 py-2 bg-slate-50/60 text-xs">
+          <label for="cbApprovalRemarks" class="font-bold text-slate-700 shrink-0">Approval Remarks:</label>
+          <input id="cbApprovalRemarks" type="text" oninput="saveCurrentClearingBill('silent')" placeholder="Approver note or remarks..." class="w-full bg-transparent text-slate-800 focus:outline-none" />
         </div>
 
         <!-- Fixed IOU Adjustment Line with Editable Name & Staff ID -->
@@ -59,38 +642,28 @@
             Clearance cost should be adjusted with IOU(Advanced) of Md. Moniruzzaman, Staff ID: 36353
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[11px] no-print">
-            <span class="font-semibold text-slate-600">Edit IOU:</span>
-            <input
-              id="cbIouHolderName"
-              type="text"
-              oninput="updateIouAdjustmentLine()"
-              placeholder="Name"
-              class="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-800 focus:border-indigo-500 outline-none"
-            />
-            <span class="font-semibold text-slate-600">Staff ID:</span>
-            <input
-              id="cbIouStaffId"
-              type="text"
-              oninput="updateIouAdjustmentLine()"
-              placeholder="Staff ID"
-              class="w-28 rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-800 focus:border-indigo-500 outline-none"
-            />
+            <span class="font-bold text-slate-600">Edit IOU:</span>
+            <input id="cbIouHolderName" type="text" oninput="updateIouAdjustmentLine()" placeholder="Name" class="rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-800 focus:border-indigo-500 outline-none" />
+            <span class="font-bold text-slate-600">Staff ID:</span>
+            <input id="cbIouStaffId" type="text" oninput="updateIouAdjustmentLine()" placeholder="Staff ID" class="w-28 rounded border border-slate-300 bg-white px-2 py-0.5 text-slate-800 focus:border-indigo-500 outline-none" />
           </div>
         </div>
 
         <!-- Signatory Block -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 text-xs">
-          <div class="border-t border-slate-500 pt-1.5 space-y-0.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 text-xs">
+          <div class="border-t border-slate-600 pt-1.5 space-y-0.5">
             <div class="text-[10px] font-bold uppercase text-slate-500">Prepared By</div>
-            <input id="cbPreparedByName" type="text" class="bill-text-input font-bold text-slate-900" placeholder="Prepared By Name" />
-            <input id="cbPreparedByRole" type="text" class="bill-text-input text-[11px] text-slate-600" placeholder="Prepared By Designation" />
+            <input id="cbPreparedByName" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input font-bold text-slate-900" placeholder="Prepared By Name" />
+            <input id="cbPreparedByRole" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input text-[11px] text-slate-600" placeholder="Prepared By Designation" />
           </div>
-          <div class="border-t border-slate-500 pt-1.5 space-y-0.5">
+
+          <div class="border-t border-slate-600 pt-1.5 space-y-0.5">
             <div class="text-[10px] font-bold uppercase text-slate-500">Checked By</div>
-            <input id="cbCheckedByName" type="text" class="bill-text-input font-bold text-slate-900" placeholder="Checked By Name" />
-            <input id="cbCheckedByRole" type="text" class="bill-text-input text-[11px] text-slate-600" placeholder="Checked By Designation" />
+            <input id="cbCheckedByName" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input font-bold text-slate-900" placeholder="Checked By Name" />
+            <input id="cbCheckedByRole" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input text-[11px] text-slate-600" placeholder="Checked By Designation" />
           </div>
-          <div class="border-t border-slate-500 pt-1.5 space-y-0.5">
+
+          <div class="border-t border-slate-600 pt-1.5 space-y-0.5">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-bold uppercase text-slate-500">Approved By</span>
               <span class="inline-flex items-center gap-1 no-print">
@@ -103,14 +676,76 @@
                 </button>
               </span>
             </div>
-            <input id="cbApprovedByName" type="text" class="bill-text-input font-bold text-slate-900" placeholder="Approved By Name" />
-            <input id="cbApprovedByRole" type="text" class="bill-text-input text-[11px] text-slate-600" placeholder="Approved By Designation" />
+            <input id="cbApprovedByName" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input font-bold text-slate-900" placeholder="Approved By Name" />
+            <input id="cbApprovedByRole" type="text" oninput="saveCurrentClearingBill('silent')" class="bill-text-input text-[11px] text-slate-600" placeholder="Approved By Designation" />
           </div>
         </div>
       </div>
     </section>
   </div>
-<!-- ... existing code ... -->
+
+  <!-- Details Modal -->
+  <div id="detailsModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Sample Details</h3>
+        <button type="button" onclick="closeDetailsModal()" class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Close</button>
+      </div>
+      <div id="modalContent" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Web Share Modal -->
+  <div id="webShareModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Web Share</h3>
+          <p class="text-xs text-slate-500">Share the live app link or current job/bill summary.</p>
+        </div>
+        <button type="button" onclick="closeWebShareModal()" class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Close</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Share Mode</label>
+          <select id="shareModeSelect" onchange="refreshWebSharePreview()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
+            <option value="APP_LINK">Live Dashboard Link</option>
+            <option value="ACTIVE_BILL">Active Clearing Bill Summary</option>
+            <option value="LATEST_SAMPLE">Latest Sample Job Summary</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Share URL</label>
+          <div class="flex gap-2">
+            <input type="text" id="shareUrlInput" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-700" />
+            <button type="button" onclick="copyTextFromInput('shareUrlInput', 'Link copied to clipboard!')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold shrink-0 cursor-pointer">Copy Link</button>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Share Message Preview</label>
+          <textarea id="shareMessageTextarea" rows="5" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800"></textarea>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="copyTextFromInput('shareMessageTextarea', 'Share summary copied to clipboard!')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">Copy Summary</button>
+        <button type="button" onclick="triggerNativeWebShare()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Share Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      session: 'aci_sample_tracker_session_v1',
+      records: 'aci_sample_tracker_records_v1',
+      bills: 'aci_sample_tracker_bills_v1'
+    };
+
+    const DEMO_USERS = [
+      { userId: 'moniruzzaman', password: 'Monir@2026', name: 'Moniruzzaman', role: 'Assistant Commercial Officer, Self C&F, Dhaka' },
+      { userId: 'abukawsar', password: 'Kawsar@2026', name: 'Md. Abu Kawsar', role: 'Manager-Self C&F, Dhaka' },
+      { userId: 'shahedkabir', password: 'Shahed@2026', name: 'Shahed Kabir', role: 'Manager, Commercial' }
+    ];
+
     const SIGNATORY_ROLES = {
       preparedByName: 'Moniruzzaman',
       preparedByRole: 'Assistant Commercial Officer, Self C&F, Dhaka',
@@ -129,11 +764,543 @@
       { name: 'Akil Haider', role: '' },
       { name: 'Shahed Kabir', role: 'Manager, Commercial' }
     ];
-<!-- ... existing code ... -->
+
+    const CHARGE_ITEMS = [
+      { id: 'duty_tax', sl: '1', label: 'Customs Duty & Taxes', isDuty: true, autoDuty: true },
+      { id: 'assoc_fee', sl: '2', label: 'Association Fee (Receipt)' },
+      { id: 'noc_fee', sl: '3', label: 'Shipping Charge / NOC (Receipt)' },
+      { id: 'challan_fee', sl: '4', label: 'Treasury Challan / Survey Report' },
+      { id: 'awb_urgent', sl: '5', label: 'AWB Collection / Urgent Fee' },
+      { id: 'flyover_toll', sl: '6', label: 'Flyover / Toll Fare' },
+
+      { group: 'PORT CHARGES', isPortGroup: true },
+      { id: 'godown_charge', sl: '1', label: 'Godown Charge (Receipt)', isPortCharge: true },
+      { id: 'demurrage', sl: '2', label: 'Demurrage', isPortCharge: true },
+      { id: 'port_vat', sl: '3', label: 'Port VAT', isPortCharge: true },
+      { id: 'cool_room', sl: '4', label: 'Cool Room Charge', isPortCharge: true },
+      { id: 'forklift', sl: '5', label: 'Forklift / Crane Charge', isPortCharge: true },
+      { id: 'semi_auto', sl: '6', label: 'Semi-Automation Charge', isPortCharge: true },
+      { id: 'dgr_charge', sl: '7', label: 'DGR Charge', isPortCharge: true },
+      { id: 'irp_charge', sl: '8', label: 'IRP Charge', isPortCharge: true },
+      { id: 'awb_missing', sl: '9', label: 'AWB Missing / Amendment Charge', isPortCharge: true }
+    ];
+
+    let currentUser = null;
+    let sampleRecords = [];
+    let clearingBillsMap = {};
+    let activeSheet = 'sheet1';
+    let activeBillJobNo = '';
+
+    function toNum(v) {
+      const n = parseFloat(String(v ?? '').replace(/,/g, '').trim());
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function formatNum(n) {
+      return toNum(n).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      const styles = {
+        success: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+        warning: 'bg-amber-50 text-amber-900 border-amber-300',
+        info: 'bg-indigo-50 text-indigo-900 border-indigo-300'
+      };
+      el.className = `fixed top-4 right-4 z-50 max-w-sm rounded-xl px-4 py-3 text-xs font-bold shadow-lg border ${styles[type] || styles.info}`;
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3200);
+    }
+
+    function loadInitialData() {
+      try {
+        const rawRecs = localStorage.getItem(STORAGE_KEYS.records);
+        sampleRecords = rawRecs ? JSON.parse(rawRecs) : [];
+        if (!Array.isArray(sampleRecords)) sampleRecords = [];
+      } catch (e) {
+        sampleRecords = [];
+      }
+
+      try {
+        const rawBills = localStorage.getItem(STORAGE_KEYS.bills);
+        clearingBillsMap = rawBills ? JSON.parse(rawBills) : {};
+        if (!clearingBillsMap || typeof clearingBillsMap !== 'object') clearingBillsMap = {};
+      } catch (e) {
+        clearingBillsMap = {};
+      }
+    }
+
+    function persistAll() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+        localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function autofillAccount(userId, password) {
+      document.getElementById('loginUserId').value = userId;
+      document.getElementById('loginPassword').value = password;
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const uid = (document.getElementById('loginUserId').value || '').trim().toLowerCase();
+      const pw = document.getElementById('loginPassword').value || '';
+      const found = DEMO_USERS.find((u) => u.userId === uid && u.password === pw);
+      if (!found) {
+        showToast('Invalid User ID or Password.', 'warning');
+        return;
+      }
+      currentUser = found;
+      try {
+        sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(found));
+      } catch (err) {}
+      enterDashboard();
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      try {
+        sessionStorage.removeItem(STORAGE_KEYS.session);
+      } catch (err) {}
+      document.getElementById('appContainer').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function enterDashboard() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+      document.getElementById('activeUserBadge').textContent = `${currentUser.name} (${currentUser.role})`;
+      resetSampleForm();
+      renderSummary();
+      renderTrackerTable();
+      renderClearingBillSheet();
+    }
+
+    function getNextJobNumber() {
+      const year = new Date().getFullYear();
+      let maxSeq = 0;
+      for (const r of sampleRecords) {
+        const m = String(r.jobNumber || '').match(/^SAM\/(\d+)\/\d{4}$/i);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (num > maxSeq) maxSeq = num;
+        }
+      }
+      return `SAM/${String(maxSeq + 1).padStart(5, '0')}/${year}`;
+    }
+
+    function recalcFormDutyTotal() {
+      const sum = ['cdTax', 'rdTax', 'sdTax', 'vatTax', 'aitTax', 'atTax', 'globalTax']
+        .reduce((acc, key) => acc + toNum(document.getElementById(`f_${key}`)?.value), 0);
+      document.getElementById('f_totalDutyTax').value = sum.toFixed(2);
+    }
+
+    function resetSampleForm() {
+      document.getElementById('sampleForm').reset();
+      document.getElementById('editingJobNumber').value = '';
+      document.getElementById('formHeading').textContent = 'Add New Sample Consignment';
+      document.getElementById('submitSampleBtn').textContent = 'Save Sample Record';
+      document.getElementById('f_cnfName').value = 'Self C&F, Dhaka';
+      const nextNo = getNextJobNumber();
+      document.getElementById('f_jobNumber').value = nextNo;
+      document.getElementById('previewJobNumber').textContent = nextNo;
+      document.getElementById('f_totalDutyTax').value = '0.00';
+    }
+
+    function handleSampleSubmit(e) {
+      e.preventDefault();
+      recalcFormDutyTotal();
+      const editingJob = document.getElementById('editingJobNumber').value;
+      const jobNumber = editingJob || getNextJobNumber();
+
+      const record = {
+        jobNumber,
+        courierName: document.getElementById('f_courierName').value.trim(),
+        courierNumber: document.getElementById('f_courierNumber').value.trim(),
+        businessName: document.getElementById('f_businessName').value.trim(),
+        vatNumber: document.getElementById('f_vatNumber').value.trim(),
+        ircNumber: document.getElementById('f_ircNumber').value.trim(),
+        cnfName: document.getElementById('f_cnfName').value.trim(),
+        cargoArrivalDate: document.getElementById('f_cargoArrivalDate').value,
+        goodsName: document.getElementById('f_goodsName').value.trim(),
+        docReceivedDate: document.getElementById('f_docReceivedDate').value,
+        boeNo: document.getElementById('f_boeNo').value.trim(),
+        boeDate: document.getElementById('f_boeDate').value,
+        invoiceNo: document.getElementById('f_invoiceNo').value.trim(),
+        invoiceValue: toNum(document.getElementById('f_invoiceValue').value),
+        customsApprovalValue: toNum(document.getElementById('f_customsApprovalValue').value),
+        assessableValue: toNum(document.getElementById('f_assessableValue').value),
+        cdTax: toNum(document.getElementById('f_cdTax').value),
+        rdTax: toNum(document.getElementById('f_rdTax').value),
+        sdTax: toNum(document.getElementById('f_sdTax').value),
+        vatTax: toNum(document.getElementById('f_vatTax').value),
+        aitTax: toNum(document.getElementById('f_aitTax').value),
+        atTax: toNum(document.getElementById('f_atTax').value),
+        globalTax: toNum(document.getElementById('f_globalTax').value),
+        totalDutyTax: toNum(document.getElementById('f_totalDutyTax').value),
+        dutyPaymentDate: document.getElementById('f_dutyPaymentDate').value,
+        dutyPaymentType: document.getElementById('f_dutyPaymentType').value,
+        deliveryDate: document.getElementById('f_deliveryDate').value,
+        purchaseName: document.getElementById('f_purchaseName').value.trim(),
+        receiverName: document.getElementById('f_receiverName').value.trim(),
+        billSubmitDate: document.getElementById('f_billSubmitDate').value,
+        adjustedDate: document.getElementById('f_adjustedDate').value,
+        remark: document.getElementById('f_remark').value.trim()
+      };
+
+      const existingIdx = sampleRecords.findIndex((r) => r.jobNumber === jobNumber);
+      if (existingIdx >= 0) {
+        sampleRecords[existingIdx] = record;
+      } else {
+        sampleRecords.unshift(record);
+      }
+
+      if (record.deliveryDate) {
+        const bill = ensureBillObject(record);
+        if (record.remark && !bill.remarks) bill.remarks = record.remark;
+        if (record.adjustedDate) {
+          bill.adjustmentDate = record.adjustedDate;
+          bill.isAdjusted = true;
+        }
+      }
+
+      persistAll();
+      resetSampleForm();
+      renderSummary();
+      renderTrackerTable();
+      renderClearingBillSheet();
+      showToast(`Saved record ${jobNumber}.`, 'success');
+    }
+
+    function editSampleRecord(jobNumber) {
+      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
+      if (!rec) return;
+      switchSheet('sheet1');
+      document.getElementById('editingJobNumber').value = rec.jobNumber;
+      document.getElementById('formHeading').textContent = `Edit Sample Consignment (${rec.jobNumber})`;
+      document.getElementById('submitSampleBtn').textContent = 'Update Sample Record';
+      document.getElementById('f_jobNumber').value = rec.jobNumber;
+      document.getElementById('previewJobNumber').textContent = rec.jobNumber;
+      document.getElementById('f_courierName').value = rec.courierName || '';
+      document.getElementById('f_courierNumber').value = rec.courierNumber || '';
+      document.getElementById('f_businessName').value = rec.businessName || '';
+      document.getElementById('f_vatNumber').value = rec.vatNumber || '';
+      document.getElementById('f_ircNumber').value = rec.ircNumber || '';
+      document.getElementById('f_cnfName').value = rec.cnfName || 'Self C&F, Dhaka';
+      document.getElementById('f_cargoArrivalDate').value = rec.cargoArrivalDate || '';
+      document.getElementById('f_goodsName').value = rec.goodsName || '';
+      document.getElementById('f_docReceivedDate').value = rec.docReceivedDate || '';
+      document.getElementById('f_boeNo').value = rec.boeNo || '';
+      document.getElementById('f_boeDate').value = rec.boeDate || '';
+      document.getElementById('f_invoiceNo').value = rec.invoiceNo || '';
+      document.getElementById('f_invoiceValue').value = rec.invoiceValue || '';
+      document.getElementById('f_customsApprovalValue').value = rec.customsApprovalValue || '';
+      document.getElementById('f_assessableValue').value = rec.assessableValue || '';
+      document.getElementById('f_dutyPaymentType').value = rec.dutyPaymentType || 'Bank / Transfer';
+      document.getElementById('f_cdTax').value = rec.cdTax || '';
+      document.getElementById('f_rdTax').value = rec.rdTax || '';
+      document.getElementById('f_sdTax').value = rec.sdTax || '';
+      document.getElementById('f_vatTax').value = rec.vatTax || '';
+      document.getElementById('f_aitTax').value = rec.aitTax || '';
+      document.getElementById('f_atTax').value = rec.atTax || '';
+      document.getElementById('f_globalTax').value = rec.globalTax || '';
+      document.getElementById('f_dutyPaymentDate').value = rec.dutyPaymentDate || '';
+      document.getElementById('f_deliveryDate').value = rec.deliveryDate || '';
+      document.getElementById('f_purchaseName').value = rec.purchaseName || '';
+      document.getElementById('f_receiverName').value = rec.receiverName || '';
+      document.getElementById('f_billSubmitDate').value = rec.billSubmitDate || '';
+      document.getElementById('f_adjustedDate').value = rec.adjustedDate || '';
+      document.getElementById('f_remark').value = rec.remark || '';
+      recalcFormDutyTotal();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteSampleRecord(jobNumber) {
+      sampleRecords = sampleRecords.filter((r) => r.jobNumber !== jobNumber);
+      delete clearingBillsMap[jobNumber];
+      if (activeBillJobNo === jobNumber) activeBillJobNo = '';
+      persistAll();
+      resetSampleForm();
+      renderSummary();
+      renderTrackerTable();
+      renderClearingBillSheet();
+      showToast(`Deleted ${jobNumber}.`, 'info');
+    }
+
+    function switchSheet(sheetKey) {
+      activeSheet = sheetKey;
+      const s1 = document.getElementById('sheet1Panel');
+      const s2 = document.getElementById('sheet2Panel');
+      const b1 = document.getElementById('tabBtnSheet1');
+      const b2 = document.getElementById('tabBtnSheet2');
+
+      if (sheetKey === 'sheet2') {
+        s1.classList.add('hidden');
+        s2.classList.remove('hidden');
+        b2.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-xs transition inline-flex items-center gap-2 cursor-pointer';
+        b1.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition cursor-pointer';
+        renderClearingBillSheet();
+      } else {
+        s2.classList.add('hidden');
+        s1.classList.remove('hidden');
+        b1.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-xs transition cursor-pointer';
+        b2.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition inline-flex items-center gap-2 cursor-pointer';
+      }
+    }
+
+    function openBillForJob(jobNumber) {
+      activeBillJobNo = jobNumber;
+      switchSheet('sheet2');
+    }
+
+    function getAllChargeEntries(rec, bill) {
+      const customRows = Array.isArray(bill?.customParticulars) ? bill.customParticulars : [];
+      const entries = [];
+
+      for (const item of CHARGE_ITEMS) {
+        if (item.group) {
+          entries.push({ ...item });
+          if (item.isPortGroup) {
+            customRows.forEach((c, idx) => {
+              entries.push({
+                id: c.id,
+                sl: String(10 + idx),
+                label: c.label || `Custom Particular ${idx + 1}`,
+                isCustom: true,
+                isPortCharge: false
+              });
+            });
+          }
+        } else {
+          entries.push({ ...item });
+        }
+      }
+
+      return entries;
+    }
+
+    function getItemChargeValues(rec, bill, item) {
+      const saved = (bill && bill.charges && bill.charges[item.id]) || {};
+      const cash = saved.cash === undefined ? 0 : toNum(saved.cash);
+      const transfer = saved.transfer === undefined
+        ? (item.autoDuty ? toNum(rec.totalDutyTax) : 0)
+        : toNum(saved.transfer);
+      const mode = item.isPortCharge ? (saved.mode || (bill && bill.portMode) || 'NORMAL') : 'NORMAL';
+      return { cash, transfer, mode };
+    }
+
+    function computeBillMetrics(rec, bill) {
+      let grandCash = 0;
+      let grandTransfer = 0;
+      let totalClearingBillExclDuty = 0;
+      let transferExclDuty = 0;
+      let nonRtgsExclDuty = 0;
+      let dutyInCash = 0;
+
+      const entries = getAllChargeEntries(rec, bill);
+      for (const item of entries) {
+        if (item.group) continue;
+        const vals = getItemChargeValues(rec, bill, item);
+        const rowTotal = vals.cash + vals.transfer;
+        grandCash += vals.cash;
+        grandTransfer += vals.transfer;
+
+        if (item.isDuty) {
+          dutyInCash += vals.cash;
+          continue;
+        }
+
+        totalClearingBillExclDuty += rowTotal;
+        transferExclDuty += vals.transfer;
+
+        if (item.isPortCharge && vals.mode === 'RTGS') {
+          continue;
+        }
+        nonRtgsExclDuty += rowTotal;
+      }
+
+      return {
+        grandCash,
+        grandTransfer,
+        totalClearingBill: totalClearingBillExclDuty,
+        transferExclDuty,
+        adjustmentAmount: Math.max(0, nonRtgsExclDuty + dutyInCash)
+      };
+    }
+
+    function renderSummary() {
+      const deliveredRecs = sampleRecords.filter((r) => Boolean(r.deliveryDate));
+      let totalDuty = 0;
+      let totalBill = 0;
+      let totalAdjustment = 0;
+      let totalTransferExclDuty = 0;
+
+      for (const rec of sampleRecords) {
+        totalDuty += toNum(rec.totalDutyTax);
+        if (rec.deliveryDate) {
+          const m = computeBillMetrics(rec, clearingBillsMap[rec.jobNumber]);
+          totalBill += m.totalClearingBill;
+          totalAdjustment += m.adjustmentAmount;
+          totalTransferExclDuty += m.transferExclDuty;
+        }
+      }
+
+      document.getElementById('sumTotalSamples').textContent = String(sampleRecords.length);
+      document.getElementById('sumDelivered').textContent = String(deliveredRecs.length);
+      document.getElementById('sumTotalDuty').textContent = formatNum(totalDuty);
+      document.getElementById('sumTotalBill').textContent = formatNum(totalBill);
+      document.getElementById('sumTotalAdjusted').textContent = formatNum(totalAdjustment);
+      document.getElementById('sumPendingAdjusted').textContent = formatNum(totalTransferExclDuty);
+      document.getElementById('deliveredCountBadge').textContent = String(deliveredRecs.length);
+    }
+
+    function getFilteredRecords() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      const filter = document.getElementById('statusFilter')?.value || 'ALL';
+
+      return sampleRecords.filter((rec) => {
+        const bill = clearingBillsMap[rec.jobNumber] || {};
+        const isSubmitted = Boolean(bill.submitted) || ['Pending Approval', 'Approved', 'Rejected'].includes(bill.approvalStatus);
+        const adjDateVal = bill.adjustmentDate || rec.adjustedDate || '';
+        const isAdjusted = Boolean(adjDateVal) || Boolean(bill.isAdjusted);
+
+        if (filter === 'DELIVERED' && !rec.deliveryDate) return false;
+        if (filter === 'PENDING_DELIVERY' && rec.deliveryDate) return false;
+        if (filter === 'ADJUSTED' && !(isSubmitted && isAdjusted)) return false;
+        if (filter === 'UNADJUSTED' && !(isSubmitted && !isAdjusted)) return false;
+        if (filter === 'APPROVED_BILL' && bill.approvalStatus !== 'Approved') return false;
+
+        if (!q) return true;
+        return [
+          rec.jobNumber, rec.courierName, rec.courierNumber, rec.businessName,
+          rec.vatNumber, rec.boeNo, rec.goodsName, rec.remark, bill.remarks || ''
+        ].join(' ').toLowerCase().includes(q);
+      });
+    }
+
+    function onRowAdjustmentDateChange(jobNumber, dateVal) {
+      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      bill.adjustmentDate = dateVal;
+      rec.adjustedDate = dateVal;
+      if (dateVal) bill.isAdjusted = true;
+      persistAll();
+      renderTrackerTable();
+      showToast(dateVal ? `Adjustment date set for ${jobNumber}` : `Adjustment date cleared for ${jobNumber}`, 'info');
+    }
+
+    function toggleRowAdjustedStatus(jobNumber) {
+      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      const nextAdj = !(Boolean(bill.adjustmentDate) || Boolean(bill.isAdjusted));
+      bill.isAdjusted = nextAdj;
+      if (nextAdj && !bill.adjustmentDate) {
+        const today = new Date().toISOString().slice(0, 10);
+        bill.adjustmentDate = today;
+        rec.adjustedDate = today;
+      } else if (!nextAdj) {
+        bill.adjustmentDate = '';
+        rec.adjustedDate = '';
+      }
+      persistAll();
+      renderTrackerTable();
+      showToast(`${jobNumber} marked as ${nextAdj ? 'Adjusted' : 'Unadjusted'}`, 'success');
+    }
+
+    function renderTrackerTable() {
+      const rows = getFilteredRecords();
+      document.getElementById('tableCountLabel').textContent = `Showing ${rows.length} of ${sampleRecords.length} records`;
+      const tbody = document.getElementById('trackerTableBody');
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">No records match the current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((rec) => {
+        const bill = clearingBillsMap[rec.jobNumber] || {};
+        const metrics = computeBillMetrics(rec, bill);
+        const isSubmitted = Boolean(bill.submitted) || ['Pending Approval', 'Approved', 'Rejected'].includes(bill.approvalStatus);
+        const adjDateVal = bill.adjustmentDate || rec.adjustedDate || '';
+        const isAdjusted = Boolean(adjDateVal) || Boolean(bill.isAdjusted);
+
+        const statusLabel = rec.deliveryDate ? `Delivered (${escapeHtml(rec.deliveryDate)})` : 'Pending Delivery';
+        const statusClass = rec.deliveryDate ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+        const approvalState = bill.approvalStatus || (rec.deliveryDate ? 'Draft' : 'Not Eligible');
+
+        const adjBadge = isSubmitted
+          ? (isAdjusted
+            ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Adjusted</span>'
+            : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Unadjusted</span>')
+          : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">Unsubmitted</span>';
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="px-3 py-2.5 font-bold text-indigo-700 whitespace-nowrap">${escapeHtml(rec.jobNumber)}</td>
+            <td class="px-3 py-2.5">
+              <div class="font-bold text-slate-900">${escapeHtml(rec.businessName)}</div>
+              <div class="text-slate-500 truncate max-w-[190px]">${escapeHtml(rec.goodsName)}</div>
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="font-semibold text-slate-800">${escapeHtml(rec.courierName)} (${escapeHtml(rec.courierNumber)})</div>
+              <div class="text-[11px] text-slate-500">VAT: ${escapeHtml(rec.vatNumber || '-')} | BOE: ${escapeHtml(rec.boeNo || '-')}</div>
+            </td>
+            <td class="px-3 py-2.5">
+              <div class="font-semibold text-slate-800">${escapeHtml(rec.cnfName || '-')}</div>
+              <div class="text-slate-500">${escapeHtml(rec.dutyPaymentType || '-')}</div>
+            </td>
+            <td class="px-3 py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">${rec.deliveryDate ? formatNum(metrics.totalClearingBill) : '-'}</td>
+            <td class="px-3 py-2.5 text-right font-bold text-emerald-700 whitespace-nowrap">${rec.deliveryDate ? formatNum(metrics.adjustmentAmount) : '-'}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <input type="date" value="${escapeHtml(adjDateVal)}" onchange="onRowAdjustmentDateChange('${escapeHtml(rec.jobNumber)}', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px]" />
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <div class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${statusClass}">${statusLabel}</div>
+              <div class="mt-1 flex items-center gap-1">
+                <span class="inline-block px-2 py-0.5 rounded border text-[10px] font-bold bg-slate-50 text-slate-700 border-slate-200">${escapeHtml(approvalState)}</span>
+                ${adjBadge}
+              </div>
+            </td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                ${rec.deliveryDate ? `<button type="button" onclick="openBillForJob('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">Bill</button>` : ''}
+                ${isSubmitted ? `<button type="button" onclick="toggleRowAdjustedStatus('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg ${isAdjusted ? 'bg-amber-50 text-amber-800' : 'bg-emerald-600 text-white'} font-bold cursor-pointer">${isAdjusted ? 'Unadjust' : 'Adjust'}</button>` : ''}
+                <button type="button" onclick="openDetailsModal('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">View</button>
+                <button type="button" onclick="editSampleRecord('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold cursor-pointer">Edit</button>
+                <button type="button" onclick="deleteSampleRecord('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function ensureBillObject(rec) {
       if (!clearingBillsMap[rec.jobNumber]) {
         clearingBillsMap[rec.jobNumber] = {
-          billingDate: '',
+          billingDate: new Date().toISOString().slice(0, 10),
           approvalStatus: 'Draft',
           submitted: false,
           adjustmentDate: rec.adjustedDate || '',
@@ -146,12 +1313,13 @@
           approvedByName: SIGNATORY_ROLES.approvedByName,
           approvedByRole: SIGNATORY_ROLES.approvedByRole,
           customApprovers: [],
+          customParticulars: [],
           iouHolderName: DEFAULT_IOU_CONFIG.holderName,
           iouStaffId: DEFAULT_IOU_CONFIG.staffId,
           approvalRemarks: '',
           remarks: rec.remark || '',
           compactSaved: false,
-          showAllRows: false,
+          showAllRows: true,
           charges: {}
         };
       } else {
@@ -163,6 +1331,7 @@
         if (b.approvedByName === undefined) b.approvedByName = SIGNATORY_ROLES.approvedByName;
         if (b.approvedByRole === undefined) b.approvedByRole = SIGNATORY_ROLES.approvedByRole;
         if (!Array.isArray(b.customApprovers)) b.customApprovers = [];
+        if (!Array.isArray(b.customParticulars)) b.customParticulars = [];
         if (b.iouHolderName === undefined) b.iouHolderName = DEFAULT_IOU_CONFIG.holderName;
         if (b.iouStaffId === undefined) b.iouStaffId = DEFAULT_IOU_CONFIG.staffId;
         if (b.remarks === undefined || b.remarks === '') b.remarks = rec.remark || '';
@@ -181,10 +1350,7 @@
     function updateIouAdjustmentLine() {
       const nameVal = document.getElementById('cbIouHolderName')?.value ?? DEFAULT_IOU_CONFIG.holderName;
       const idVal = document.getElementById('cbIouStaffId')?.value ?? DEFAULT_IOU_CONFIG.staffId;
-      const lineEl = document.getElementById('cbIouAdjustmentLine');
-      if (lineEl) {
-        lineEl.textContent = formatIouLineText(nameVal, idVal);
-      }
+      document.getElementById('cbIouAdjustmentLine').textContent = formatIouLineText(nameVal, idVal);
       const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
       if (rec) {
         const bill = ensureBillObject(rec);
@@ -197,8 +1363,7 @@
     function populateApproverSelect(bill) {
       const sel = document.getElementById('cbApproverSelect');
       if (!sel) return;
-      const customList = Array.isArray(bill.customApprovers) ? bill.customApprovers : [];
-      const allApprovers = [...DEFAULT_APPROVERS, ...customList];
+      const allApprovers = [...DEFAULT_APPROVERS, ...(bill.customApprovers || [])];
       const currentName = (document.getElementById('cbApprovedByName')?.value ?? bill.approvedByName ?? '').trim();
       const currentRole = (document.getElementById('cbApprovedByRole')?.value ?? bill.approvedByRole ?? '').trim();
 
@@ -212,36 +1377,22 @@
 
     function onApproverSelectChange(val) {
       const [name, role] = String(val || '').split('|');
-      const nameInput = document.getElementById('cbApprovedByName');
-      const roleInput = document.getElementById('cbApprovedByRole');
-      if (nameInput) nameInput.value = name || '';
-      if (roleInput) roleInput.value = role || '';
-
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (rec) {
-        const bill = ensureBillObject(rec);
-        bill.approvedByName = name || '';
-        bill.approvedByRole = role || '';
-        persistAll();
-      }
+      document.getElementById('cbApprovedByName').value = name || '';
+      document.getElementById('cbApprovedByRole').value = role || '';
+      saveCurrentClearingBill('silent');
     }
 
     function addCustomApprover() {
       const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
       if (!rec) return;
       const bill = ensureBillObject(rec);
-      const nameInput = document.getElementById('cbApprovedByName');
-      const roleInput = document.getElementById('cbApprovedByRole');
-      const newName = (nameInput?.value || '').trim();
-      const newRole = (roleInput?.value || '').trim();
-
+      const newName = (document.getElementById('cbApprovedByName')?.value || '').trim();
+      const newRole = (document.getElementById('cbApprovedByRole')?.value || '').trim();
       if (!newName) {
         showToast('Enter approver name in Approved By first, then click + Add.', 'warning');
         return;
       }
-
-      bill.customApprovers = bill.customApprovers || [];
-      const exists = [...DEFAULT_APPROVERS, ...bill.customApprovers].some(
+      const exists = [...DEFAULT_APPROVERS, ...(bill.customApprovers || [])].some(
         (a) => a.name.toLowerCase() === newName.toLowerCase() && (a.role || '').toLowerCase() === newRole.toLowerCase()
       );
       if (!exists) {
@@ -253,7 +1404,103 @@
       populateApproverSelect(bill);
       showToast(`Added approver: ${newName}`, 'success');
     }
-<!-- ... existing code ... -->
+
+    function addCustomParticularRow() {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) {
+        showToast('Select a delivered job first.', 'warning');
+        return;
+      }
+      const bill = ensureBillObject(rec);
+      const id = `custom_${Date.now()}`;
+      bill.customParticulars.push({ id, label: 'New Particular' });
+      bill.showAllRows = true;
+      persistAll();
+      renderBillChargesRows(rec, bill);
+      showToast('New Particular row added.', 'success');
+    }
+
+    function renameCustomParticular(customId, newLabel) {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      const item = (bill.customParticulars || []).find((c) => c.id === customId);
+      if (item) {
+        item.label = newLabel;
+        persistAll();
+      }
+    }
+
+    function removeCustomParticular(customId) {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      bill.customParticulars = (bill.customParticulars || []).filter((c) => c.id !== customId);
+      if (bill.charges && bill.charges[customId]) delete bill.charges[customId];
+      persistAll();
+      renderBillChargesRows(rec, bill);
+      onChargeInputChange();
+    }
+
+    function renderApprovalBadge(bill) {
+      const badge = document.getElementById('cbApprovalBadge');
+      if (!badge) return;
+      const status = bill.approvalStatus || 'Draft';
+      const map = {
+        Approved: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+        'Pending Approval': 'bg-amber-100 text-amber-800 border-amber-300',
+        Rejected: 'bg-rose-100 text-rose-800 border-rose-300',
+        Draft: 'bg-slate-100 text-slate-700 border-slate-300'
+      };
+      badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${map[status] || map.Draft}`;
+      badge.textContent = status;
+    }
+
+    function onSelectBillJob(jobNo) {
+      activeBillJobNo = jobNo;
+      renderClearingBillSheet();
+    }
+
+    function renderClearingBillSheet() {
+      const delivered = sampleRecords.filter((r) => Boolean(r.deliveryDate));
+      const selector = document.getElementById('cbJobSelector');
+      const emptyEl = document.getElementById('cbEmptyState');
+      const sheetEl = document.getElementById('cbSheetContainer');
+
+      if (!delivered.length) {
+        selector.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        sheetEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      sheetEl.classList.remove('hidden');
+
+      if (!activeBillJobNo || !delivered.some((r) => r.jobNumber === activeBillJobNo)) {
+        activeBillJobNo = delivered[0].jobNumber;
+      }
+
+      selector.innerHTML = delivered.map((r) => (
+        `<option value="${escapeHtml(r.jobNumber)}" ${r.jobNumber === activeBillJobNo ? 'selected' : ''}>${escapeHtml(r.jobNumber)} — ${escapeHtml(r.businessName)}</option>`
+      )).join('');
+
+      const rec = delivered.find((r) => r.jobNumber === activeBillJobNo);
+      const bill = ensureBillObject(rec);
+
+      document.getElementById('cbDisplayJobNo').textContent = rec.jobNumber;
+      document.getElementById('cbBillingDate').value = bill.billingDate || '';
+      document.getElementById('cbBusinessName').textContent = rec.businessName || '-';
+      document.getElementById('cbCourierInfo').textContent = `${rec.courierName || '-'} (${rec.courierNumber || '-'})`;
+      document.getElementById('cbGoodsName').textContent = rec.goodsName || '-';
+      document.getElementById('cbBoeInfo').textContent = `${rec.boeNo || '-'} (${rec.boeDate || '-'})`;
+      document.getElementById('cbInvoiceInfo').textContent = `${rec.invoiceNo || '-'} | ${formatNum(rec.invoiceValue)}`;
+      document.getElementById('cbVatIrcInfo').textContent = `VAT: ${rec.vatNumber || '-'} | IRC: ${rec.ircNumber || '-'}`;
+      document.getElementById('cbDutyDeliveryInfo').textContent = `Duty: ${formatNum(rec.totalDutyTax)} | Del: ${rec.deliveryDate || '-'}`;
+
+      document.getElementById('cbBillRemarks').value = bill.remarks || rec.remark || '';
+      document.getElementById('cbApprovalRemarks').value = bill.approvalRemarks || '';
+
       document.getElementById('cbPreparedByName').value = bill.preparedByName ?? SIGNATORY_ROLES.preparedByName;
       document.getElementById('cbPreparedByRole').value = bill.preparedByRole ?? SIGNATORY_ROLES.preparedByRole;
       document.getElementById('cbCheckedByName').value = bill.checkedByName ?? SIGNATORY_ROLES.checkedByName;
@@ -263,16 +1510,167 @@
 
       populateApproverSelect(bill);
 
-      const iouNameVal = bill.iouHolderName ?? DEFAULT_IOU_CONFIG.holderName;
-      const iouIdVal = bill.iouStaffId ?? DEFAULT_IOU_CONFIG.staffId;
-      document.getElementById('cbIouHolderName').value = iouNameVal;
-      document.getElementById('cbIouStaffId').value = iouIdVal;
-      document.getElementById('cbIouAdjustmentLine').textContent = formatIouLineText(iouNameVal, iouIdVal);
+      const iouName = bill.iouHolderName ?? DEFAULT_IOU_CONFIG.holderName;
+      const iouId = bill.iouStaffId ?? DEFAULT_IOU_CONFIG.staffId;
+      document.getElementById('cbIouHolderName').value = iouName;
+      document.getElementById('cbIouStaffId').value = iouId;
+      document.getElementById('cbIouAdjustmentLine').textContent = formatIouLineText(iouName, iouId);
 
       renderApprovalBadge(bill);
       renderBillChargesRows(rec, bill);
     }
-<!-- ... existing code ... -->
+
+    function renderBillChargesRows(rec, bill) {
+      const tbody = document.getElementById('cbChargesBody');
+      const compactSaved = Boolean(bill.compactSaved) && !bill.showAllRows;
+      const toggleBtn = document.getElementById('toggleAllRowsBtn');
+      if (toggleBtn) toggleBtn.textContent = compactSaved ? 'Show All Rows' : 'Hide Empty Rows';
+
+      const entries = getAllChargeEntries(rec, bill);
+      const activeIds = new Set();
+      for (const item of entries) {
+        if (item.group) continue;
+        const vals = getItemChargeValues(rec, bill, item);
+        if (vals.cash !== 0 || vals.transfer !== 0 || item.isCustom) {
+          activeIds.add(item.id);
+        }
+      }
+
+      const rowsHtml = entries.map((item) => {
+        if (item.group) {
+          const portModeControl = item.isPortGroup ? `
+            <span class="float-right inline-flex items-center gap-1 no-print">
+              <span class="text-[10px] font-bold text-slate-600">Port Mode:</span>
+              <select id="cbPortModeSelect" onchange="onPortModeChange(this.value)" class="rtgs-select">
+                <option value="NORMAL" ${(bill.portMode || 'NORMAL') === 'NORMAL' ? 'selected' : ''}>Normal</option>
+                <option value="RTGS" ${bill.portMode === 'RTGS' ? 'selected' : ''}>RTGS</option>
+              </select>
+            </span>
+          ` : '';
+          return `<tr class="bill-group-row"><td colspan="5">${escapeHtml(item.group)}${portModeControl}</td></tr>`;
+        }
+
+        const vals = getItemChargeValues(rec, bill, item);
+        const rowTotal = vals.cash + vals.transfer;
+        const hideRow = compactSaved && vals.cash === 0 && vals.transfer === 0 && !item.isCustom;
+
+        const labelHtml = item.isCustom
+          ? `
+            <div class="flex items-center justify-between gap-1">
+              <input type="text" value="${escapeHtml(item.label)}" oninput="renameCustomParticular('${escapeHtml(item.id)}', this.value)" class="bill-text-input font-semibold text-slate-900" />
+              <button type="button" onclick="removeCustomParticular('${escapeHtml(item.id)}')" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold no-print cursor-pointer" title="Remove">x</button>
+            </div>
+          `
+          : `
+            <div class="flex items-center justify-between gap-1">
+              <span>${escapeHtml(item.label)}</span>
+              ${item.isPortCharge ? `
+                <select data-port-mode-id="${escapeHtml(item.id)}" onchange="onChargeInputChange()" class="rtgs-select no-print">
+                  <option value="NORMAL" ${vals.mode !== 'RTGS' ? 'selected' : ''}>Norm</option>
+                  <option value="RTGS" ${vals.mode === 'RTGS' ? 'selected' : ''}>RTGS</option>
+                </select>
+              ` : ''}
+            </div>
+          `;
+
+        return `
+          <tr class="${hideRow ? 'bill-hidden-row' : ''}">
+            <td class="text-center font-bold">${escapeHtml(item.sl)}</td>
+            <td>${labelHtml}</td>
+            <td><input type="number" step="0.01" data-charge-id="${escapeHtml(item.id)}" data-col="cash" value="${vals.cash ? vals.cash.toFixed(2) : ''}" placeholder="0.00" oninput="onChargeInputChange()" class="bill-num-input" /></td>
+            <td><input type="number" step="0.01" data-charge-id="${escapeHtml(item.id)}" data-col="transfer" value="${vals.transfer ? vals.transfer.toFixed(2) : ''}" placeholder="0.00" oninput="onChargeInputChange()" class="bill-num-input" /></td>
+            <td id="rowTotal_${escapeHtml(item.id)}" class="text-right font-bold">${rowTotal ? formatNum(rowTotal) : ''}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const metrics = computeBillMetrics(rec, bill);
+      const footerHtml = `
+        <tr class="bill-total-row">
+          <td colspan="2" class="text-right uppercase">Total Clearing Bill (Excl. Customs Duty)</td>
+          <td id="cbGrandCash" class="text-right">${formatNum(metrics.grandCash)}</td>
+          <td id="cbGrandTransfer" class="text-right">${formatNum(metrics.grandTransfer)}</td>
+          <td id="cbGrandTotal" class="text-right">${formatNum(metrics.totalClearingBill)}</td>
+        </tr>
+        <tr>
+          <td colspan="4" class="text-right font-bold">Bank / Transfer Sum (Excl. Customs Duty)</td>
+          <td id="cbTransferExclDuty" class="text-right font-bold">${formatNum(metrics.transferExclDuty)}</td>
+        </tr>
+        <tr>
+          <td colspan="4" class="text-right font-bold">Adjustment Amount (Excl. Duty &amp; RTGS; Incl. Cash Duty)</td>
+          <td id="cbNetPayable" class="text-right font-bold">${formatNum(metrics.adjustmentAmount)}</td>
+        </tr>
+      `;
+
+      tbody.innerHTML = rowsHtml + footerHtml;
+    }
+
+    function onPortModeChange(modeVal) {
+      document.querySelectorAll('#cbChargesBody select[data-port-mode-id]').forEach((s) => { s.value = modeVal; });
+      onChargeInputChange();
+    }
+
+    function toggleShowAllChargeRows() {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      const currentlyCompact = Boolean(bill.compactSaved) && !bill.showAllRows;
+      bill.showAllRows = currentlyCompact;
+      if (!currentlyCompact) bill.compactSaved = true;
+      persistAll();
+      renderBillChargesRows(rec, bill);
+    }
+
+    function onChargeInputChange() {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+      const inputs = document.querySelectorAll('#cbChargesBody input[data-charge-id]');
+      const modeSelects = document.querySelectorAll('#cbChargesBody select[data-port-mode-id]');
+      const rowMap = {};
+
+      for (const inp of inputs) {
+        const id = inp.getAttribute('data-charge-id');
+        const col = inp.getAttribute('data-col');
+        if (!rowMap[id]) rowMap[id] = { cash: 0, transfer: 0, mode: bill.portMode || 'NORMAL' };
+        rowMap[id][col] = toNum(inp.value);
+      }
+      for (const sel of modeSelects) {
+        const id = sel.getAttribute('data-port-mode-id');
+        if (!rowMap[id]) rowMap[id] = { cash: 0, transfer: 0, mode: 'NORMAL' };
+        rowMap[id].mode = sel.value || 'NORMAL';
+      }
+
+      const tempBill = { ...bill, charges: rowMap };
+      const metrics = computeBillMetrics(rec, tempBill);
+
+      for (const [id, vals] of Object.entries(rowMap)) {
+        const sum = vals.cash + vals.transfer;
+        const cell = document.getElementById(`rowTotal_${id}`);
+        if (cell) cell.textContent = sum ? formatNum(sum) : '';
+      }
+
+      document.getElementById('cbGrandCash').textContent = formatNum(metrics.grandCash);
+      document.getElementById('cbGrandTransfer').textContent = formatNum(metrics.grandTransfer);
+      document.getElementById('cbGrandTotal').textContent = formatNum(metrics.totalClearingBill);
+      document.getElementById('cbTransferExclDuty').textContent = formatNum(metrics.transferExclDuty);
+      document.getElementById('cbNetPayable').textContent = formatNum(metrics.adjustmentAmount);
+    }
+
+    function syncBillCommentToRecord(val) {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (rec) rec.remark = val;
+      saveCurrentClearingBill('silent');
+    }
+
+    function saveCurrentClearingBill(mode = 'save') {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      const bill = ensureBillObject(rec);
+
+      bill.billingDate = document.getElementById('cbBillingDate').value;
+      bill.preparedByName = document.getElementById('cbPreparedByName')?.value.trim() ?? '';
+      bill.preparedByRole = document.getElementById('cbPreparedByRole')?.value.trim() ?? '';
       bill.checkedByName = document.getElementById('cbCheckedByName')?.value.trim() ?? '';
       bill.checkedByRole = document.getElementById('cbCheckedByRole')?.value.trim() ?? '';
       bill.approvedByName = document.getElementById('cbApprovedByName')?.value.trim() ?? '';
@@ -280,4 +1678,185 @@
       bill.iouHolderName = document.getElementById('cbIouHolderName')?.value.trim() || DEFAULT_IOU_CONFIG.holderName;
       bill.iouStaffId = document.getElementById('cbIouStaffId')?.value.trim() || DEFAULT_IOU_CONFIG.staffId;
       bill.approvalRemarks = document.getElementById('cbApprovalRemarks').value.trim();
-<!-- ... existing code ... -->
+      const commentVal = document.getElementById('cbBillRemarks').value.trim();
+      bill.remarks = commentVal;
+      rec.remark = commentVal;
+      const portSel = document.getElementById('cbPortModeSelect');
+      if (portSel) bill.portMode = portSel.value;
+
+      const charges = {};
+      document.querySelectorAll('#cbChargesBody input[data-charge-id]').forEach((inp) => {
+        const id = inp.getAttribute('data-charge-id');
+        const col = inp.getAttribute('data-col');
+        if (!charges[id]) charges[id] = { cash: 0, transfer: 0, mode: bill.portMode || 'NORMAL' };
+        charges[id][col] = toNum(inp.value);
+      });
+      document.querySelectorAll('#cbChargesBody select[data-port-mode-id]').forEach((sel) => {
+        const id = sel.getAttribute('data-port-mode-id');
+        if (!charges[id]) charges[id] = { cash: 0, transfer: 0, mode: 'NORMAL' };
+        charges[id].mode = sel.value || 'NORMAL';
+      });
+      bill.charges = charges;
+
+      if (mode === 'save') {
+        bill.compactSaved = true;
+        bill.showAllRows = false;
+      }
+
+      persistAll();
+      renderSummary();
+      renderTrackerTable();
+      if (mode === 'save') {
+        renderBillChargesRows(rec, bill);
+        showToast(`Clearing Bill saved for ${rec.jobNumber}.`, 'success');
+      }
+    }
+
+    function updateBillApprovalStatus(newStatus) {
+      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
+      if (!rec) return;
+      saveCurrentClearingBill('silent');
+      const bill = ensureBillObject(rec);
+      bill.approvalStatus = newStatus;
+      if (newStatus === 'Pending Approval' || newStatus === 'Approved') bill.submitted = true;
+      persistAll();
+      renderApprovalBadge(bill);
+      renderTrackerTable();
+      showToast(`Bill status set to "${newStatus}" for ${rec.jobNumber}`, 'success');
+    }
+
+    function printSinglePageBill() {
+      switchSheet('sheet2');
+      saveCurrentClearingBill('silent');
+      renderClearingBillSheet();
+      requestAnimationFrame(() => setTimeout(() => window.print(), 120));
+    }
+
+    function openDetailsModal(jobNumber) {
+      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
+      if (!rec) return;
+      document.getElementById('modalTitle').textContent = `Sample Details — ${rec.jobNumber}`;
+      const rows = Object.entries(rec).map(([k, v]) => (
+        `<div class="flex justify-between gap-4 border-b border-slate-100 py-1"><span class="font-bold text-slate-600">${escapeHtml(k)}</span><span class="text-slate-900 text-right">${escapeHtml(String(v ?? '-'))}</span></div>`
+      )).join('');
+      document.getElementById('modalContent').innerHTML = rows;
+      const m = document.getElementById('detailsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeDetailsModal() {
+      const m = document.getElementById('detailsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function getPublicShareUrl() {
+      const origin = window.location.origin || '';
+      const pathname = window.location.pathname || '';
+      if (origin && origin !== 'null' && !origin.startsWith('file:')) return `${origin}${pathname}`;
+      return 'https://arkojaman2017-byte.github.io/aci-sample-tracker/';
+    }
+
+    function buildSharePayload() {
+      const mode = document.getElementById('shareModeSelect')?.value || 'APP_LINK';
+      const url = getPublicShareUrl();
+      if (mode === 'ACTIVE_BILL') {
+        const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo) || sampleRecords.find((r) => Boolean(r.deliveryDate));
+        if (rec) {
+          const bill = clearingBillsMap[rec.jobNumber] || {};
+          const m = computeBillMetrics(rec, bill);
+          return {
+            text: `Clearing Bill ${rec.jobNumber} | ${rec.businessName || '-'} | Total Bill: BDT ${formatNum(m.totalClearingBill)} | Adj: BDT ${formatNum(m.adjustmentAmount)} | Link: ${url}`,
+            url
+          };
+        }
+      }
+      if (mode === 'LATEST_SAMPLE' && sampleRecords[0]) {
+        const r = sampleRecords[0];
+        return {
+          text: `Sample Job ${r.jobNumber} | ${r.businessName || '-'} | ${r.goodsName || '-'} | Duty: BDT ${formatNum(r.totalDutyTax)} | Link: ${url}`,
+          url
+        };
+      }
+      return { text: `ACI Import Sample Tracker & Clearing Bill:\n${url}`, url };
+    }
+
+    function openWebShareModal() {
+      refreshWebSharePreview();
+      const m = document.getElementById('webShareModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeWebShareModal() {
+      const m = document.getElementById('webShareModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function refreshWebSharePreview() {
+      const p = buildSharePayload();
+      document.getElementById('shareUrlInput').value = p.url;
+      document.getElementById('shareMessageTextarea').value = p.text;
+    }
+
+    function copyTextFromInput(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.select();
+      document.execCommand('copy');
+      showToast(msg || 'Copied!', 'success');
+    }
+
+    async function triggerNativeWebShare() {
+      const url = document.getElementById('shareUrlInput').value;
+      const text = document.getElementById('shareMessageTextarea').value;
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: 'Import Sample Tracker', text, url });
+          showToast('Shared successfully!', 'success');
+          return;
+        } catch (e) {}
+      }
+      copyTextFromInput('shareMessageTextarea', 'Summary & link copied to clipboard!');
+    }
+
+    function exportCsvReport() {
+      const rows = getFilteredRecords();
+      const headers = ['Job Number', 'Business Name', 'Courier', 'BOE No', 'Goods', 'Total Duty', 'Delivery Date', 'Clearing Bill', 'Adjustment Amount', 'Status', 'Remarks'];
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        const b = clearingBillsMap[r.jobNumber] || {};
+        const m = r.deliveryDate ? computeBillMetrics(r, b) : { totalClearingBill: 0, adjustmentAmount: 0 };
+        lines.push([
+          r.jobNumber, r.businessName, `${r.courierName} (${r.courierNumber})`, r.boeNo, r.goodsName,
+          toNum(r.totalDutyTax).toFixed(2), r.deliveryDate || '', m.totalClearingBill.toFixed(2),
+          m.adjustmentAmount.toFixed(2), b.approvalStatus || 'Draft', b.remarks || r.remark || ''
+        ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sample-tracker-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('CSV exported.', 'success');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadInitialData();
+      try {
+        const savedSession = sessionStorage.getItem(STORAGE_KEYS.session);
+        if (savedSession) {
+          currentUser = JSON.parse(savedSession);
+          enterDashboard();
+          return;
+        }
+      } catch (e) {}
+      autofillAccount('moniruzzaman', 'Monir@2026');
+    });
+  </script>
+</body>
+</html>
