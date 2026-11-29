@@ -827,6 +827,51 @@
       { id: 'acc_shahed', userId: 'shahedkabir', password: 'Shahed@2026', name: 'Shahed Kabir', role: 'Manager, Commercial' }
     ];
 
+    const SIGNATORY_ROLES = {
+      preparedByName: 'Moniruzzaman',
+      preparedByRole: 'Assistant Commercial Officer, Self C&F, Dhaka',
+      checkedByName: 'Md. Abu Kawsar',
+      checkedByRole: 'Manager-Self C&F, Dhaka',
+      approvedByName: 'Shahed Kabir',
+      approvedByRole: 'Manager, Commercial'
+    };
+
+    const DEFAULT_IOU_CONFIG = {
+      holderName: 'Md. Moniruzzaman',
+      staffId: '36353'
+    };
+
+    const DEFAULT_APPROVERS = [
+      { name: 'Akil Haider', role: '' },
+      { name: 'Shahed Kabir', role: 'Manager, Commercial' }
+    ];
+
+    const CHARGE_ITEMS = [
+      { id: 'duty_tax', sl: '1', label: 'Customs Duty & Taxes', isDuty: true, autoDuty: true },
+      { id: 'assoc_fee', sl: '2', label: 'Association Fee (Receipt)' },
+      { id: 'noc_fee', sl: '3', label: 'Shipping Charge / NOC (Receipt)' },
+      { id: 'challan_fee', sl: '4', label: 'Treasury Challan / Survey Report' },
+      { id: 'awb_urgent', sl: '5', label: 'AWB Collection / Urgent Fee' },
+      { id: 'flyover_toll', sl: '6', label: 'Flyover / Toll Fare' },
+
+      { group: 'PORT CHARGES', isPortGroup: true },
+      { id: 'godown_charge', sl: '1', label: 'Godown Charge (Receipt)', isPortCharge: true },
+      { id: 'demurrage', sl: '2', label: 'Demurrage', isPortCharge: true },
+      { id: 'port_vat', sl: '3', label: 'Port VAT', isPortCharge: true },
+      { id: 'cool_room', sl: '4', label: 'Cool Room Charge', isPortCharge: true },
+      { id: 'forklift', sl: '5', label: 'Forklift / Crane Charge', isPortCharge: true },
+      { id: 'semi_auto', sl: '6', label: 'Semi-Automation Charge', isPortCharge: true },
+      { id: 'dgr_charge', sl: '7', label: 'DGR Charge', isPortCharge: true },
+      { id: 'irp_charge', sl: '8', label: 'IRP Charge', isPortCharge: true },
+      { id: 'awb_missing', sl: '9', label: 'AWB Missing / Amendment Charge', isPortCharge: true },
+      { id: 'assessment_exp', sl: '10', label: 'Customs Assessment Expenses' },
+      { id: 'delivery_exp', sl: '11', label: 'Delivery Expenses' },
+      { id: 'exam_exp', sl: '12', label: 'Examination Expenses' },
+      { id: 'photocopy_type', sl: '13', label: 'Photo copy & Computer type' },
+      { id: 'out_loader', sl: '14', label: 'Delivery / out loader' },
+      { id: 'transport_exp', sl: '15', label: 'Transport' }
+    ];
+
     let DEMO_USERS = DEFAULT_DEMO_USERS.map((u) => ({ ...u }));
 
     let currentUser = null;
