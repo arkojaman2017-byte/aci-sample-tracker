@@ -898,6 +898,48 @@
         showToast('Invalid User ID or Password.', 'warning');
         return;
       }
+      currentUser = {
+        userId: found.userId,
+        name: found.name,
+        role: found.role
+      };
+      try {
+        sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
+      } catch (err) {}
+      enterDashboard();
+      showToast(`Welcome, ${found.name}!`, 'success');
+    }
+
+    function enterDashboard() {
+      const loginEl = document.getElementById('loginScreen');
+      const appEl = document.getElementById('appContainer');
+      const badgeEl = document.getElementById('activeUserBadge');
+
+      if (loginEl) loginEl.classList.add('hidden');
+      if (appEl) appEl.classList.remove('hidden');
+      if (badgeEl && currentUser) {
+        badgeEl.textContent = `${currentUser.name} • ${currentUser.role}`;
+      }
+
+      resetSampleForm();
+      renderSummary();
+      renderTrackerTable();
+      if (activeSheet === 'sheet2') {
+        renderClearingBillSheet();
+      }
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      try {
+        sessionStorage.removeItem(STORAGE_KEYS.session);
+      } catch (err) {}
+      document.getElementById('appContainer')?.classList.add('hidden');
+      document.getElementById('loginScreen')?.classList.remove('hidden');
+      autofillAccount('moniruzzaman', 'Monir@2026');
+      showToast('You have been logged out.', 'info');
+    }
+
     function getJobYearFromFormOrDefault() {
       const docDateVal = (document.getElementById('f_docReceivedDate')?.value || '').trim();
       if (docDateVal) {
