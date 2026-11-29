@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Import Sample Tracker &amp; Clearing Bill</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     body {
       font-family: 'Times New Roman', Times, serif;
@@ -237,6 +239,45 @@
 <body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
   <div id="toastBanner" class="fixed top-4 right-4 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg border transition-all"></div>
 
+  <!-- Firebase Cloud Sync Modal -->
+  <div id="cloudSyncModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Firebase Cloud Sync</h3>
+          <p class="text-xs text-slate-500">Sync sample records &amp; clearing bills across browsers and devices.</p>
+        </div>
+        <button type="button" onclick="closeCloudSyncModal()" class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Close</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+          <span class="font-bold text-slate-700">Connection Status:</span>
+          <span id="cloudSyncStatusText" class="font-bold text-slate-600">Local Only</span>
+        </div>
+
+        <div>
+          <label for="firebaseConfigInput" class="block font-semibold text-slate-700 mb-1">Paste Firebase Web Config (JSON or JS Object)</label>
+          <textarea id="firebaseConfigInput" rows="6" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-indigo-500 outline-none" placeholder='{\n  "apiKey": "...",\n  "authDomain": "...",\n  "projectId": "...",\n  "appId": "..."\n}'></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="disconnectCloudSync()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              Use Local Only
+            </button>
+            <button type="button" onclick="pushLocalDataToCloud()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer">
+              Push Local Data
+            </button>
+          </div>
+          <button type="button" onclick="saveAndConnectFirebaseConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+            Connect &amp; Sync
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Manage ID & Password Modal -->
   <div id="credentialsModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
@@ -328,6 +369,9 @@
         </button>
         <button type="button" onclick="openWebShareModal()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer">
           Web Share
+        </button>
+        <button type="button" onclick="openCloudSyncModal()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer">
+          Cloud Sync
         </button>
         <button type="button" onclick="openCredentialsModal()" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition cursor-pointer">
           ID / Password
@@ -740,39 +784,31 @@
   </div>
 
   <!-- Web Share Modal -->
-  <div id="webShareModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div>
-          <h3 class="text-lg font-bold text-slate-900">Web Share</h3>
-          <p class="text-xs text-slate-500">Share the live app link or current job/bill summary.</p>
-        </div>
-        <button type="button" onclick="closeWebShareModal()" class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Close</button>
-      </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Share Mode</label>
-          <select id="shareModeSelect" onchange="refreshWebSharePreview()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
-            <option value="APP_LINK">Live Dashboard Link</option>
-            <option value="ACTIVE_BILL">Active Clearing Bill Summary</option>
-            <option value="LATEST_SAMPLE">Latest Sample Job Summary</option>
-          </select>
-        </div>
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Share URL</label>
-          <div class="flex gap-2">
-            <input type="text" id="shareUrlInput" readonly class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-700" />
-            <button type="button" onclick="copyTextFromInput('shareUrlInput', 'Link copied to clipboard!')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold shrink-0 cursor-pointer">Copy Link</button>
-          </div>
-        </div>
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Share Message Preview</label>
-          <textarea id="shareMessageTextarea" rows="5" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800"></textarea>
-        </div>
-      </div>
       <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
         <button type="button" onclick="copyTextFromInput('shareMessageTextarea', 'Share summary copied to clipboard!')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">Copy Summary</button>
         <button type="button" onclick="triggerNativeWebShare()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Share Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud Sync Modal -->
+  <div id="cloudSyncModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Firebase Cloud Sync Setup</h3>
+          <p class="text-xs text-slate-500">Paste your Firebase Web App config to sync across browsers &amp; devices.</p>
+        </div>
+        <button type="button" onclick="closeCloudSyncModal()" class="px-2.5 py-1 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Close</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label for="firebaseConfigTextarea" class="block font-semibold text-slate-700 mb-1">Firebase Config (JSON or JS Object)</label>
+          <textarea id="firebaseConfigTextarea" rows="6" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-800" placeholder='{ "apiKey": "...", "projectId": "aci-sample-tracker", "appId": "..." }'></textarea>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="saveFirebaseConfigFromModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Save Config</button>
       </div>
     </div>
   </div>
@@ -813,6 +849,256 @@
     </div>
   </div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB6-V-SZh7ie2cfia7x90x3yAbULhN0uHE",
+      authDomain: "aci-sample-tracker.firebaseapp.com",
+      projectId: "aci-sample-tracker",
+      storageBucket: "aci-sample-tracker.firebasestorage.app",
+      messagingSenderId: "431779932540",
+      appId: "1:431779932540:web:7b0c9760fb18a753eddcf9",
+      measurementId: "G-E3NBN8KVLJ"
+    };
+
+    const APP_NAMESPACE = "aci-sample-tracker";
+    let db = null;
+    let auth = null;
+    let cloudUser = null;
+    let cloudReady = false;
+    let unsubRecords = null;
+    let unsubBills = null;
+    let unsubUsers = null;
+
+    function docIdFromJob(jobNumber) {
+      return encodeURIComponent(String(jobNumber || "").trim());
+    }
+
+    function getRecordsCol() {
+      return collection(db, "artifacts", APP_NAMESPACE, "public", "data", "sampleRecords");
+    }
+
+    function getBillsCol() {
+      return collection(db, "artifacts", APP_NAMESPACE, "public", "data", "clearingBills");
+    }
+
+    function getUsersCol() {
+      return collection(db, "artifacts", APP_NAMESPACE, "public", "data", "demoUsers");
+    }
+
+    async function syncSingleRecordToCloud(record) {
+      if (!cloudReady || !db || !cloudUser || !record?.jobNumber) return;
+      try {
+        const ref = doc(getRecordsCol(), docIdFromJob(record.jobNumber));
+        await setDoc(ref, JSON.parse(JSON.stringify(record)));
+      } catch (err) {
+        // Keep local data safe even if offline
+      }
+    }
+
+    async function deleteSingleRecordFromCloud(jobNumber) {
+      if (!cloudReady || !db || !cloudUser || !jobNumber) return;
+      try {
+        await deleteDoc(doc(getRecordsCol(), docIdFromJob(jobNumber)));
+        await deleteDoc(doc(getBillsCol(), docIdFromJob(jobNumber)));
+      } catch (err) {}
+    }
+
+    async function syncSingleBillToCloud(jobNumber, bill) {
+      if (!cloudReady || !db || !cloudUser || !jobNumber || !bill) return;
+      try {
+        const ref = doc(getBillsCol(), docIdFromJob(jobNumber));
+        await setDoc(ref, JSON.parse(JSON.stringify({ ...bill, jobNumber })));
+      } catch (err) {}
+    }
+
+    async function syncUsersToCloud() {
+      if (!cloudReady || !db || !cloudUser || !Array.isArray(DEMO_USERS)) return;
+      try {
+        for (const u of DEMO_USERS) {
+          if (!u?.id) continue;
+          await setDoc(doc(getUsersCol(), String(u.id)), JSON.parse(JSON.stringify(u)));
+        }
+      } catch (err) {}
+    }
+
+    async function pushLocalSnapshotToCloudIfNeeded(cloudRecsEmpty, cloudBillsEmpty, cloudUsersEmpty) {
+      if (!cloudReady || !db || !cloudUser) return;
+      try {
+        if (cloudRecsEmpty && Array.isArray(sampleRecords) && sampleRecords.length > 0) {
+          for (const rec of sampleRecords) {
+            if (rec?.jobNumber) {
+              await setDoc(doc(getRecordsCol(), docIdFromJob(rec.jobNumber)), JSON.parse(JSON.stringify(rec)));
+            }
+          }
+        }
+        if (cloudBillsEmpty && clearingBillsMap && Object.keys(clearingBillsMap).length > 0) {
+          for (const [jNo, bObj] of Object.entries(clearingBillsMap)) {
+            if (jNo && bObj) {
+              await setDoc(doc(getBillsCol(), docIdFromJob(jNo)), JSON.parse(JSON.stringify({ ...bObj, jobNumber: jNo })));
+            }
+          }
+        }
+        if (cloudUsersEmpty && Array.isArray(DEMO_USERS) && DEMO_USERS.length > 0) {
+          await syncUsersToCloud();
+        }
+      } catch (err) {}
+    }
+
+    function refreshUiAfterCloudUpdate() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+        localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+        localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+      } catch (e) {}
+
+      renderQuickDemoAccounts();
+      if (currentUser) {
+        syncJobNumberPreviewFromForm();
+        renderSummary();
+        renderTrackerTable();
+        if (activeSheet === "sheet2") {
+          renderClearingBillSheet();
+        }
+      }
+    }
+
+    function startCloudListeners() {
+      if (!cloudReady || !db || !cloudUser) return;
+
+      if (typeof unsubRecords === "function") unsubRecords();
+      if (typeof unsubBills === "function") unsubBills();
+      if (typeof unsubUsers === "function") unsubUsers();
+
+      let initialRecsHandled = false;
+      let initialBillsHandled = false;
+      let initialUsersHandled = false;
+
+      unsubRecords = onSnapshot(
+        getRecordsCol(),
+        async (snap) => {
+          const docs = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            if (data && data.jobNumber) docs.push(data);
+          });
+          if (docs.length > 0 || initialRecsHandled) {
+            sampleRecords = docs;
+            refreshUiAfterCloudUpdate();
+          } else if (sampleRecords.length > 0) {
+            await pushLocalSnapshotToCloudIfNeeded(true, false, false);
+          }
+          initialRecsHandled = true;
+        },
+        () => {}
+      );
+
+      unsubBills = onSnapshot(
+        getBillsCol(),
+        async (snap) => {
+          const nextMap = {};
+          snap.forEach((d) => {
+            const data = d.data();
+            const key = data?.jobNumber || decodeURIComponent(d.id);
+            if (key && data) {
+              const { jobNumber, ...rest } = data;
+              nextMap[key] = rest;
+            }
+          });
+          if (Object.keys(nextMap).length > 0 || initialBillsHandled) {
+            clearingBillsMap = nextMap;
+            refreshUiAfterCloudUpdate();
+          } else if (Object.keys(clearingBillsMap).length > 0) {
+            await pushLocalSnapshotToCloudIfNeeded(false, true, false);
+          }
+          initialBillsHandled = true;
+        },
+        () => {}
+      );
+
+      unsubUsers = onSnapshot(
+        getUsersCol(),
+        async (snap) => {
+          const nextUsers = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            if (data && data.userId) nextUsers.push(data);
+          });
+          if (nextUsers.length > 0) {
+            const orderMap = { acc_monir: 0, acc_kawsar: 1, acc_shahed: 2 };
+            nextUsers.sort((a, b) => (orderMap[a.id] ?? 99) - (orderMap[b.id] ?? 99));
+            DEMO_USERS = nextUsers;
+            refreshUiAfterCloudUpdate();
+          } else if (!initialUsersHandled) {
+            await pushLocalSnapshotToCloudIfNeeded(false, false, true);
+          }
+          initialUsersHandled = true;
+        },
+        () => {}
+      );
+    }
+
+    async function initFirebaseCloudSync() {
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        onAuthStateChanged(auth, (user) => {
+          cloudUser = user || null;
+          cloudReady = Boolean(user);
+          if (cloudReady) {
+            startCloudListeners();
+          }
+        });
+
+        await signInAnonymously(auth);
+        cloudUser = auth.currentUser;
+        cloudReady = Boolean(cloudUser);
+        if (cloudReady) {
+          startCloudListeners();
+        }
+      } catch (err) {
+        cloudReady = false;
+      }
+    }
+
+    // Wrap key persistence & record/bill operations so changes sync to Firestore immediately
+    const _origPersistAll = typeof persistAll === "function" ? persistAll : null;
+    window.persistAll = function () {
+      if (_origPersistAll) _origPersistAll();
+      if (cloudReady && db && cloudUser) {
+        syncUsersToCloud();
+        for (const r of sampleRecords) {
+          if (r?.jobNumber) syncSingleRecordToCloud(r);
+        }
+        for (const [jNo, bObj] of Object.entries(clearingBillsMap)) {
+          if (jNo && bObj) syncSingleBillToCloud(jNo, bObj);
+        }
+      }
+    };
+
+    const _origDeleteSampleRecord = typeof deleteSampleRecord === "function" ? deleteSampleRecord : null;
+    window.deleteSampleRecord = function (jobNumber) {
+      if (_origDeleteSampleRecord) _origDeleteSampleRecord(jobNumber);
+      deleteSingleRecordFromCloud(jobNumber);
+    };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initFirebaseCloudSync();
+    });
+  </script>
+
   <script>
     const STORAGE_KEYS = {
       session: 'aci_sample_tracker_session_v1',
@@ -821,9 +1107,23 @@
       users: 'aci_sample_tracker_users_v1'
     };
 
-    const DEFAULT_DEMO_USERS = [
-      { id: 'acc_monir', userId: 'moniruzzaman', password: 'Monir@2026', name: 'Moniruzzaman', role: 'Assistant Commercial Officer, Self C&F, Dhaka' },
-      { id: 'acc_kawsar', userId: 'abukawsar', password: 'Kawsar@2026', name: 'Md. Abu Kawsar', role: 'Manager-Self C&F, Dhaka' },
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB6-V-SZh7ie2cfia7x90x3yAbULHn0uHE",
+      authDomain: "aci-sample-tracker.firebaseapp.com",
+      projectId: "aci-sample-tracker",
+      storageBucket: "aci-sample-tracker.firebasestorage.app",
+      messagingSenderId: "431779932540",
+      appId: "1:431779932540:web:7b0c9760fb18a753eddcf9",
+      measurementId: "G-E3NBN8KVLJ"
+    };
+
+    const FIRESTORE_DOC_PATH = {
+      collection: 'sample_tracker_workspace',
+      docId: 'main_state'
+    };
+
+    // Optional: Paste your Firebase Web Config here so all browsers/devices auto-connect
+    const EMBEDDED_FIREBASE_CONFIG = null;
       { id: 'acc_shahed', userId: 'shahedkabir', password: 'Shahed@2026', name: 'Shahed Kabir', role: 'Manager, Commercial' }
     ];
 
@@ -879,10 +1179,444 @@
     let clearingBillsMap = {};
     let activeSheet = 'sheet1';
     let activeBillJobNo = '';
+    let firestoreDb = null;
+    let isApplyingRemoteSync = false;
+    let lastCloudSnapshot = '';
 
-    function toNum(v) {
-      const n = parseFloat(String(v ?? '').replace(/,/g, '').trim());
-      return Number.isFinite(n) ? n : 0;
+    function getFirestoreRestBaseUrl(cfg) {
+      if (!cfg || !cfg.projectId) return '';
+      const dbName = encodeURIComponent('(default)');
+      return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${dbName}/documents`;
+    }
+
+    function getActiveFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.projectId && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.firebaseConfig);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.projectId && parsed.apiKey) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function parseFirebaseConfigInput(rawText) {
+      const cleaned = String(rawText || '')
+        .replace(/const\s+firebaseConfig\s*=\s*/i, '')
+        .replace(/;\s*$/, '')
+        .trim();
+      if (!cleaned) return null;
+
+      try {
+        const asJson = JSON.parse(cleaned);
+        if (asJson && asJson.projectId && asJson.apiKey) return asJson;
+      } catch (e) {}
+
+      try {
+        const fn = new Function(`return (${cleaned});`);
+        const obj = fn();
+        if (obj && typeof obj === 'object' && obj.projectId && obj.apiKey) {
+          return {
+            apiKey: String(obj.apiKey).trim(),
+            authDomain: obj.authDomain ? String(obj.authDomain).trim() : '',
+            projectId: String(obj.projectId).trim(),
+            storageBucket: obj.storageBucket ? String(obj.storageBucket).trim() : '',
+            messagingSenderId: obj.messagingSenderId ? String(obj.messagingSenderId).trim() : '',
+            appId: obj.appId ? String(obj.appId).trim() : ''
+          };
+        }
+      } catch (e) {}
+
+      return null;
+    }
+
+    function updateCloudSyncUiBadge() {
+      const btn = document.getElementById('cloudSyncNavBtn');
+      const statusText = document.getElementById('cloudSyncStatusText');
+      const cfg = getActiveFirebaseConfig();
+      if (btn) {
+        btn.textContent = cfg ? `Cloud: ${cfg.projectId}` : 'Cloud Sync';
+      }
+      if (statusText) {
+        statusText.textContent = cfg ? `Connected (${cfg.projectId})` : 'Local Only';
+        statusText.className = cfg ? 'font-bold text-emerald-700' : 'font-bold text-slate-600';
+      }
+    }
+
+    function openCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      const area = document.getElementById('firebaseConfigInput');
+      const cfg = getActiveFirebaseConfig();
+      if (area) {
+        area.value = cfg ? JSON.stringify(cfg, null, 2) : '';
+      }
+      updateCloudSyncUiBadge();
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function pushWorkspaceToFirestore(cfg) {
+      if (!cfg || !cfg.projectId || !cfg.apiKey) return false;
+      const docUrl = `${getFirestoreRestBaseUrl(cfg)}/sample_tracker_workspace/shared_state?key=${encodeURIComponent(cfg.apiKey)}`;
+      const payload = {
+        fields: {
+          recordsJson: { stringValue: JSON.stringify(sampleRecords) },
+          billsJson: { stringValue: JSON.stringify(clearingBillsMap) },
+          usersJson: { stringValue: JSON.stringify(DEMO_USERS) },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      };
+
+      const res = await fetch(docUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error(`Firestore write failed (${res.status})`);
+      }
+      lastCloudSnapshot = JSON.stringify({
+        records: sampleRecords,
+        bills: clearingBillsMap,
+        users: DEMO_USERS
+      });
+      return true;
+    }
+
+    async function pullWorkspaceFromFirestore(cfg, applyToUi = true) {
+      if (!cfg || !cfg.projectId || !cfg.apiKey) return false;
+      const docUrl = `${getFirestoreRestBaseUrl(cfg)}/sample_tracker_workspace/shared_state?key=${encodeURIComponent(cfg.apiKey)}`;
+      const res = await fetch(docUrl, { method: 'GET', cache: 'no-store' });
+
+      if (res.status === 404) {
+        return false;
+      }
+      if (!res.ok) {
+        throw new Error(`Firestore read failed (${res.status})`);
+      }
+
+      const data = await res.json();
+      const fields = data?.fields || {};
+      const remoteRecords = fields.recordsJson?.stringValue ? JSON.parse(fields.recordsJson.stringValue) : null;
+      const remoteBills = fields.billsJson?.stringValue ? JSON.parse(fields.billsJson.stringValue) : null;
+      const remoteUsers = fields.usersJson?.stringValue ? JSON.parse(fields.usersJson.stringValue) : null;
+
+      const remoteSnapshot = JSON.stringify({
+        records: Array.isArray(remoteRecords) ? remoteRecords : [],
+        bills: remoteBills && typeof remoteBills === 'object' ? remoteBills : {},
+        users: Array.isArray(remoteUsers) ? remoteUsers : DEMO_USERS
+      });
+
+      if (remoteSnapshot === lastCloudSnapshot) {
+        return true;
+      }
+
+      if (Array.isArray(remoteRecords)) {
+        sampleRecords = remoteRecords;
+      }
+      if (remoteBills && typeof remoteBills === 'object') {
+        clearingBillsMap = remoteBills;
+      }
+      if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+        DEMO_USERS = remoteUsers;
+      }
+
+      lastCloudSnapshot = remoteSnapshot;
+      try {
+        localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+        localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+        localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+      } catch (e) {}
+
+      if (applyToUi) {
+        renderQuickDemoAccounts();
+        if (currentUser) {
+          renderSummary();
+          renderTrackerTable();
+          if (activeSheet === 'sheet2') {
+            renderClearingBillSheet();
+          }
+        }
+      }
+      return true;
+    }
+
+    function scheduleCloudSync() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(async () => {
+        try {
+          await pushWorkspaceToFirestore(cfg);
+        } catch (err) {
+          // Keep local changes safe even if offline
+        }
+      }, 250);
+    }
+
+    function startCloudPolling() {
+      clearInterval(startCloudPolling._interval);
+      const cfg = getActiveFirebaseConfig();
+      cloudSyncActive = Boolean(cfg);
+      updateCloudSyncUiBadge();
+      if (!cfg) return;
+
+      startCloudPolling._interval = setInterval(async () => {
+        const activeCfg = getActiveFirebaseConfig();
+        if (!activeCfg) return;
+        try {
+          await pullWorkspaceFromFirestore(activeCfg, true);
+        } catch (err) {}
+      }, 6000);
+    }
+
+    async function saveAndConnectFirebaseConfig() {
+      const rawText = document.getElementById('firebaseConfigInput')?.value || '';
+      const parsedCfg = parseFirebaseConfigInput(rawText);
+      if (!parsedCfg) {
+        showToast('Invalid Firebase config. Please paste apiKey & projectId.', 'warning');
+        return;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.firebaseConfig, JSON.stringify(parsedCfg));
+        const hasCloudDoc = await pullWorkspaceFromFirestore(parsedCfg, true);
+        if (!hasCloudDoc) {
+          await pushWorkspaceToFirestore(parsedCfg);
+        }
+        startCloudPolling();
+        closeCloudSyncModal();
+        showToast(`Connected to Firebase (${parsedCfg.projectId})!`, 'success');
+      } catch (err) {
+        showToast('Could not connect to Firestore. Check Test mode rules & config.', 'warning');
+      }
+    }
+
+    async function pushLocalDataToCloud() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg) {
+        showToast('Connect Firebase config first.', 'warning');
+        return;
+      }
+      try {
+        await pushWorkspaceToFirestore(cfg);
+        showToast('Local records & bills pushed to Firebase!', 'success');
+      } catch (err) {
+        showToast('Failed to push data to Firebase.', 'warning');
+      }
+    }
+
+    function disconnectCloudSync() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.firebaseConfig);
+      } catch (e) {}
+      cloudSyncActive = false;
+      clearInterval(startCloudPolling._interval);
+      updateCloudSyncUiBadge();
+      closeCloudSyncModal();
+      showToast('Switched back to Local Only mode.', 'info');
+    }
+      if (statusText && labelText) {
+        statusText.textContent = labelText;
+      }
+    }
+
+    function parseFirebaseConfigText(rawText) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) return null;
+
+      try {
+        const directJson = JSON.parse(trimmed);
+        if (directJson && typeof directJson === 'object') return directJson;
+      } catch (e) {
+        // Fallback to JS object literal parsing
+      }
+
+      const objectMatch = trimmed.match(/\{[\s\S]*\}/);
+      const candidate = objectMatch ? objectMatch[0] : trimmed;
+      try {
+        const fn = new Function(`"use strict"; return (${candidate});`);
+        const parsed = fn();
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch (e) {
+        return null;
+      }
+      return null;
+    }
+
+    function getSavedFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && typeof EMBEDDED_FIREBASE_CONFIG === 'object' && EMBEDDED_FIREBASE_CONFIG.projectId) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.firebaseConfig);
+        if (!raw) return null;
+        const cfg = JSON.parse(raw);
+        return cfg && typeof cfg === 'object' && cfg.projectId ? cfg : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pushStateToFirestore() {
+      if (!firestoreDb || suppressNextCloudPush) return;
+      try {
+        firestoreDb.collection('sampleTrackerWorkspace').doc('sharedState').set({
+          records: sampleRecords,
+          bills: clearingBillsMap,
+          users: DEMO_USERS,
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(() => {
+          updateCloudStatusIndicator('error', 'Status: Firestore Write Failed (Check Rules)');
+        });
+      } catch (e) {
+        // Ignore transient write errors
+      }
+    }
+
+    function initFirebaseRealtimeSync(cfg) {
+      if (!cfg || !cfg.projectId) {
+        updateCloudStatusIndicator('disconnected', 'Status: Local Browser Only (Not Connected)');
+        return;
+      }
+      if (typeof firebase === 'undefined' || !firebase.apps || !firebase.firestore) {
+        updateCloudStatusIndicator('error', 'Status: Firebase SDK Unavailable');
+        return;
+      }
+
+      try {
+        const appName = 'aciSampleTrackerCloudApp';
+        const existingApp = firebase.apps.find((a) => a.name === appName);
+        const app = existingApp || firebase.initializeApp(cfg, appName);
+        firestoreDb = app.firestore();
+
+        if (typeof firestoreUnsubscribe === 'function') {
+          firestoreUnsubscribe();
+          firestoreUnsubscribe = null;
+        }
+
+        const docRef = firestoreDb.collection('sampleTrackerWorkspace').doc('sharedState');
+        updateCloudStatusIndicator('connected', `Status: Connected (${cfg.projectId})`);
+
+        firestoreUnsubscribe = docRef.onSnapshot((snap) => {
+          if (!snap.exists) {
+            pushStateToFirestore();
+            return;
+          }
+          const cloudData = snap.data() || {};
+          suppressNextCloudPush = true;
+          try {
+            if (Array.isArray(cloudData.records)) {
+              sampleRecords = cloudData.records;
+            }
+            if (cloudData.bills && typeof cloudData.bills === 'object') {
+              clearingBillsMap = cloudData.bills;
+            }
+            if (Array.isArray(cloudData.users) && cloudData.users.length > 0) {
+              DEMO_USERS = cloudData.users;
+              renderQuickDemoAccounts();
+            }
+
+            try {
+              localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+              localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+              localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+            } catch (storageErr) {}
+
+            if (currentUser) {
+              syncJobNumberPreviewFromForm();
+              renderSummary();
+              renderTrackerTable();
+              if (activeSheet === 'sheet2') {
+                renderClearingBillSheet();
+              }
+            }
+          } finally {
+            suppressNextCloudPush = false;
+          }
+        }, () => {
+          updateCloudStatusIndicator('error', 'Status: Sync Permission/Rules Error');
+        });
+      } catch (e) {
+        updateCloudStatusIndicator('error', 'Status: Invalid Firebase Config');
+      }
+    }
+
+    function openCloudSyncModal() {
+      const cfg = getSavedFirebaseConfig();
+      const input = document.getElementById('firebaseConfigInput');
+      if (input && cfg) {
+        input.value = JSON.stringify(cfg, null, 2);
+      }
+      const modal = document.getElementById('cloudSyncModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function connectAndSyncFirebase() {
+      const raw = document.getElementById('firebaseConfigInput')?.value || '';
+      const cfg = parseFirebaseConfigText(raw);
+      if (!cfg || !cfg.apiKey || !cfg.projectId) {
+        showToast('Please paste a valid Firebase config containing apiKey and projectId.', 'warning');
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.firebaseConfig, JSON.stringify(cfg));
+      } catch (e) {}
+      initFirebaseRealtimeSync(cfg);
+      pushStateToFirestore();
+      closeCloudSyncModal();
+      showToast(`Firebase connected (${cfg.projectId})!`, 'success');
+    }
+
+    function pushLocalDataToCloud() {
+      if (!firestoreDb) {
+        showToast('Connect Firebase first before pushing local data.', 'warning');
+        return;
+      }
+      pushStateToFirestore();
+      showToast('Local records and bills pushed to Firebase Cloud.', 'success');
+    }
+
+    function disconnectFirebaseCloud() {
+      if (typeof firestoreUnsubscribe === 'function') {
+        firestoreUnsubscribe();
+        firestoreUnsubscribe = null;
+      }
+      firestoreDb = null;
+      try {
+        localStorage.removeItem(STORAGE_KEYS.firebaseConfig);
+      } catch (e) {}
+      const input = document.getElementById('firebaseConfigInput');
+      if (input) input.value = '';
+      updateCloudStatusIndicator('disconnected', 'Status: Local Browser Only (Not Connected)');
+      closeCloudSyncModal();
+      showToast('Disconnected from Firebase Cloud.', 'info');
     }
 
     function formatNum(n) {
@@ -964,1117 +1698,238 @@
       } catch (e) {
         // Ignore storage quota errors
       }
+      pushStateToFirestore();
     }
 
-    function renderQuickDemoAccounts() {
-      const container = document.getElementById('quickDemoAccountsList');
-      if (!container) return;
-      container.innerHTML = DEMO_USERS.map((u) => `
-        <button type="button" onclick="autofillAccount('${escapeHtml(u.userId)}', '${escapeHtml(u.password)}')" class="flex items-center justify-between rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 px-3 py-2 text-left transition cursor-pointer">
-          <div>
-            <div class="font-bold text-slate-800">${escapeHtml(u.name)} <span class="text-[11px] font-normal text-slate-500">(ID: ${escapeHtml(u.userId)})</span></div>
-            <div class="text-slate-500">${escapeHtml(u.role)}</div>
-          </div>
-          <span class="text-indigo-600 font-semibold">Autofill</span>
-        </button>
-      `).join('');
-    }
-
-    function openCredentialsModal() {
-      const sel = document.getElementById('credAccountSelect');
-      if (!sel) return;
-      sel.innerHTML = DEMO_USERS.map((u) => (
-        `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)} (${escapeHtml(u.userId)})</option>`
-      )).join('');
-      if (currentUser) {
-        const activeAcc = DEMO_USERS.find((u) => u.userId === currentUser.userId);
-        if (activeAcc) sel.value = activeAcc.id;
-      }
-      onSelectCredentialAccount();
-      const modal = document.getElementById('credentialsModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeCredentialsModal() {
-      const modal = document.getElementById('credentialsModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function onSelectCredentialAccount() {
-      const accId = document.getElementById('credAccountSelect')?.value;
-      const acc = DEMO_USERS.find((u) => u.id === accId) || DEMO_USERS[0];
-      if (!acc) return;
-      document.getElementById('credNewUserId').value = acc.userId;
-      document.getElementById('credNewPassword').value = acc.password;
-    }
-
-    function handleSaveCredentials(e) {
-      e.preventDefault();
-      const accId = document.getElementById('credAccountSelect')?.value;
-      const newUserId = (document.getElementById('credNewUserId')?.value || '').trim();
-      const newPassword = document.getElementById('credNewPassword')?.value || '';
-
-      if (!newUserId || !newPassword) {
-        showToast('User ID and Password cannot be empty.', 'warning');
-        return;
-      }
-
-      const duplicate = DEMO_USERS.some(
-        (u) => u.id !== accId && u.userId.toLowerCase() === newUserId.toLowerCase()
-      );
-      if (duplicate) {
-        showToast('This User ID is already used by another account.', 'warning');
-        return;
-      }
-
-      const acc = DEMO_USERS.find((u) => u.id === accId);
-      if (!acc) return;
-
-      const oldUserId = acc.userId;
-      acc.userId = newUserId;
-      acc.password = newPassword;
-
-      if (currentUser && currentUser.userId === oldUserId) {
-        currentUser.userId = newUserId;
-        try {
-          sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
-        } catch (err) {}
-      }
-
-      persistAll();
-      renderQuickDemoAccounts();
-      autofillAccount(newUserId, newPassword);
-      closeCredentialsModal();
-      showToast(`Updated User ID & Password for ${acc.name}.`, 'success');
-    }
-
-    function resetCredentialsToDefault() {
-      DEMO_USERS = DEFAULT_DEMO_USERS.map((u) => ({ ...u }));
-      persistAll();
-      renderQuickDemoAccounts();
-      onSelectCredentialAccount();
-      const first = DEMO_USERS[0];
-      if (first) autofillAccount(first.userId, first.password);
-      showToast('Default User ID & Password restored.', 'info');
-    }
-
-    function autofillAccount(userId, password) {
-      document.getElementById('loginUserId').value = userId;
-      document.getElementById('loginPassword').value = password;
-    }
-
-    function handleLogin(e) {
-      e.preventDefault();
-      const uid = (document.getElementById('loginUserId').value || '').trim().toLowerCase();
-      const pw = document.getElementById('loginPassword').value || '';
-      const found = DEMO_USERS.find((u) => String(u.userId || '').toLowerCase() === uid && u.password === pw);
-      if (!found) {
-        showToast('Invalid User ID or Password.', 'warning');
-        return;
-      }
-      currentUser = {
-        id: found.id,
-        userId: found.userId,
-        name: found.name,
-        role: found.role
-      };
+    function initFirebaseCloudSync() {
       try {
-        sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
-      } catch (err) {}
-      enterDashboard();
-      showToast(`Welcome, ${found.name}!`, 'success');
-    }
+        if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.apiKey) return;
+        const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+        firestoreDb = firebase.firestore(app);
 
-    function enterDashboard() {
-      const loginEl = document.getElementById('loginScreen');
-      const appEl = document.getElementById('appContainer');
-      const badgeEl = document.getElementById('activeUserBadge');
+        const docRef = firestoreDb
+          .collection(FIRESTORE_DOC_PATH.collection)
+          .doc(FIRESTORE_DOC_PATH.docId);
 
-      if (loginEl) loginEl.classList.add('hidden');
-      if (appEl) appEl.classList.remove('hidden');
-      if (badgeEl && currentUser) {
-        badgeEl.textContent = `${currentUser.name} • ${currentUser.role}`;
-      }
-
-      resetSampleForm();
-      renderSummary();
-      renderTrackerTable();
-      if (activeSheet === 'sheet2') {
-        renderClearingBillSheet();
-      }
-    }
-
-    function handleLogout() {
-      currentUser = null;
-      try {
-        sessionStorage.removeItem(STORAGE_KEYS.session);
-      } catch (err) {}
-      document.getElementById('appContainer')?.classList.add('hidden');
-      document.getElementById('loginScreen')?.classList.remove('hidden');
-      const first = DEMO_USERS[0] || DEFAULT_DEMO_USERS[0];
-      autofillAccount(first.userId, first.password);
-      showToast('You have been logged out.', 'info');
-    }
-
-    function getJobYearFromFormOrDefault() {
-      const docDateVal = (document.getElementById('f_docReceivedDate')?.value || '').trim();
-      if (docDateVal) {
-        const isoMatch = docDateVal.match(/^(\d{4})-\d{2}-\d{2}$/);
-        if (isoMatch) return isoMatch[1];
-        const dmyMatch = docDateVal.match(/^\d{2}[./-]\d{2}[./-](\d{4})$/);
-        if (dmyMatch) return dmyMatch[1];
-        const parsed = new Date(docDateVal);
-        if (!Number.isNaN(parsed.getTime())) {
-          return String(parsed.getFullYear());
-        }
-      }
-      return String(new Date().getFullYear());
-    }
-
-    function getNextJobNumber(targetYear) {
-      const year = String(targetYear || getJobYearFromFormOrDefault() || new Date().getFullYear());
-      let maxSeq = 0;
-      for (const r of sampleRecords) {
-        const m = String(r.jobNumber || '').match(/^SAM\/(\d+)\/(\d{4})$/i);
-        if (m && m[2] === year) {
-          const num = parseInt(m[1], 10);
-          if (num > maxSeq) maxSeq = num;
-        }
-      }
-      return `SAM/${String(maxSeq + 1).padStart(4, '0')}/${year}`;
-    }
-
-    function syncJobNumberPreviewFromForm() {
-      const editingJob = (document.getElementById('editingJobNumber')?.value || '').trim();
-      if (editingJob) return;
-      const nextNo = getNextJobNumber(getJobYearFromFormOrDefault());
-      const jobInput = document.getElementById('f_jobNumber');
-      const previewBadge = document.getElementById('previewJobNumber');
-      if (jobInput) jobInput.value = nextNo;
-      if (previewBadge) previewBadge.textContent = nextNo;
-    }
-
-    function recalcFormDutyTotal() {
-      const sum = ['cdTax', 'rdTax', 'sdTax', 'vatTax', 'aitTax', 'atTax', 'globalTax']
-        .reduce((acc, key) => acc + toNum(document.getElementById(`f_${key}`)?.value), 0);
-      document.getElementById('f_totalDutyTax').value = sum.toFixed(2);
-    }
-
-    function resetSampleForm() {
-      document.getElementById('sampleForm').reset();
-      document.getElementById('editingJobNumber').value = '';
-      document.getElementById('formHeading').textContent = 'Add New Sample Consignment';
-      document.getElementById('submitSampleBtn').textContent = 'Save Sample Record';
-      document.getElementById('f_cnfName').value = 'Self C&F, Dhaka';
-      const nextNo = getNextJobNumber(String(new Date().getFullYear()));
-      document.getElementById('f_jobNumber').value = nextNo;
-      document.getElementById('previewJobNumber').textContent = nextNo;
-      document.getElementById('f_totalDutyTax').value = '0.00';
-    }
-
-    function handleSampleSubmit(e) {
-      e.preventDefault();
-      recalcFormDutyTotal();
-      const editingJob = document.getElementById('editingJobNumber').value;
-      const docReceivedDate = document.getElementById('f_docReceivedDate').value;
-      const jobNumber = editingJob || getNextJobNumber(getJobYearFromFormOrDefault());
-
-      const record = {
-        jobNumber,
-        courierName: document.getElementById('f_courierName').value.trim(),
-        courierNumber: document.getElementById('f_courierNumber').value.trim(),
-        businessName: document.getElementById('f_businessName').value.trim(),
-        vatNumber: document.getElementById('f_vatNumber').value.trim(),
-        ircNumber: document.getElementById('f_ircNumber').value.trim(),
-        cnfName: document.getElementById('f_cnfName').value.trim(),
-        cargoArrivalDate: document.getElementById('f_cargoArrivalDate').value,
-        goodsName: document.getElementById('f_goodsName').value.trim(),
-        docReceivedDate,
-        boeNo: document.getElementById('f_boeNo').value.trim(),
-        boeDate: document.getElementById('f_boeDate').value,
-        invoiceNo: document.getElementById('f_invoiceNo').value.trim(),
-        invoiceValue: toNum(document.getElementById('f_invoiceValue').value),
-        customsApprovalValue: toNum(document.getElementById('f_customsApprovalValue').value),
-        assessableValue: toNum(document.getElementById('f_assessableValue').value),
-        cdTax: toNum(document.getElementById('f_cdTax').value),
-        rdTax: toNum(document.getElementById('f_rdTax').value),
-        sdTax: toNum(document.getElementById('f_sdTax').value),
-        vatTax: toNum(document.getElementById('f_vatTax').value),
-        aitTax: toNum(document.getElementById('f_aitTax').value),
-        atTax: toNum(document.getElementById('f_atTax').value),
-        globalTax: toNum(document.getElementById('f_globalTax').value),
-        totalDutyTax: toNum(document.getElementById('f_totalDutyTax').value),
-        dutyPaymentDate: document.getElementById('f_dutyPaymentDate').value,
-        dutyPaymentType: document.getElementById('f_dutyPaymentType').value,
-        deliveryDate: document.getElementById('f_deliveryDate').value,
-        purchaseName: document.getElementById('f_purchaseName').value.trim(),
-        receiverName: document.getElementById('f_receiverName').value.trim(),
-        billSubmitDate: document.getElementById('f_billSubmitDate').value,
-        adjustedDate: document.getElementById('f_adjustedDate').value,
-        remark: document.getElementById('f_remark').value.trim()
-      };
-
-      const existingIdx = sampleRecords.findIndex((r) => r.jobNumber === jobNumber);
-      if (existingIdx >= 0) {
-        sampleRecords[existingIdx] = record;
-      } else {
-        sampleRecords.unshift(record);
-      }
-
-      if (record.deliveryDate) {
-        const bill = ensureBillObject(record);
-        if (record.remark && !bill.remarks) bill.remarks = record.remark;
-        if (record.adjustedDate) {
-          bill.adjustmentDate = record.adjustedDate;
-          bill.isAdjusted = true;
-        }
-      }
-
-      persistAll();
-      resetSampleForm();
-      renderSummary();
-      renderTrackerTable();
-      renderClearingBillSheet();
-      showToast(`Saved record ${jobNumber}.`, 'success');
-    }
-
-    function editSampleRecord(jobNumber) {
-      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
-      if (!rec) return;
-      switchSheet('sheet1');
-      document.getElementById('editingJobNumber').value = rec.jobNumber;
-      document.getElementById('formHeading').textContent = `Edit Sample Consignment (${rec.jobNumber})`;
-      document.getElementById('submitSampleBtn').textContent = 'Update Sample Record';
-      document.getElementById('f_jobNumber').value = rec.jobNumber;
-      document.getElementById('previewJobNumber').textContent = rec.jobNumber;
-      document.getElementById('f_courierName').value = rec.courierName || '';
-      document.getElementById('f_courierNumber').value = rec.courierNumber || '';
-      document.getElementById('f_businessName').value = rec.businessName || '';
-      document.getElementById('f_vatNumber').value = rec.vatNumber || '';
-      document.getElementById('f_ircNumber').value = rec.ircNumber || '';
-      document.getElementById('f_cnfName').value = rec.cnfName || 'Self C&F, Dhaka';
-      document.getElementById('f_cargoArrivalDate').value = rec.cargoArrivalDate || '';
-      document.getElementById('f_goodsName').value = rec.goodsName || '';
-      document.getElementById('f_docReceivedDate').value = rec.docReceivedDate || '';
-      document.getElementById('f_boeNo').value = rec.boeNo || '';
-      document.getElementById('f_boeDate').value = rec.boeDate || '';
-      document.getElementById('f_invoiceNo').value = rec.invoiceNo || '';
-      document.getElementById('f_invoiceValue').value = rec.invoiceValue || '';
-      document.getElementById('f_customsApprovalValue').value = rec.customsApprovalValue || '';
-      document.getElementById('f_assessableValue').value = rec.assessableValue || '';
-      document.getElementById('f_dutyPaymentType').value = rec.dutyPaymentType || 'Bank / Transfer';
-      document.getElementById('f_cdTax').value = rec.cdTax || '';
-      document.getElementById('f_rdTax').value = rec.rdTax || '';
-      document.getElementById('f_sdTax').value = rec.sdTax || '';
-      document.getElementById('f_vatTax').value = rec.vatTax || '';
-      document.getElementById('f_aitTax').value = rec.aitTax || '';
-      document.getElementById('f_atTax').value = rec.atTax || '';
-      document.getElementById('f_globalTax').value = rec.globalTax || '';
-      document.getElementById('f_dutyPaymentDate').value = rec.dutyPaymentDate || '';
-      document.getElementById('f_deliveryDate').value = rec.deliveryDate || '';
-      document.getElementById('f_purchaseName').value = rec.purchaseName || '';
-      document.getElementById('f_receiverName').value = rec.receiverName || '';
-      document.getElementById('f_billSubmitDate').value = rec.billSubmitDate || '';
-      document.getElementById('f_adjustedDate').value = rec.adjustedDate || '';
-      document.getElementById('f_remark').value = rec.remark || '';
-      recalcFormDutyTotal();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function deleteSampleRecord(jobNumber) {
-      sampleRecords = sampleRecords.filter((r) => r.jobNumber !== jobNumber);
-      delete clearingBillsMap[jobNumber];
-      if (activeBillJobNo === jobNumber) activeBillJobNo = '';
-      persistAll();
-      resetSampleForm();
-      renderSummary();
-      renderTrackerTable();
-      renderClearingBillSheet();
-      showToast(`Deleted ${jobNumber}.`, 'info');
-    }
-
-    function switchSheet(sheetKey) {
-      activeSheet = sheetKey;
-      const s1 = document.getElementById('sheet1Panel');
-      const s2 = document.getElementById('sheet2Panel');
-      const b1 = document.getElementById('tabBtnSheet1');
-      const b2 = document.getElementById('tabBtnSheet2');
-
-      if (sheetKey === 'sheet2') {
-        s1.classList.add('hidden');
-        s2.classList.remove('hidden');
-        b2.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-xs transition inline-flex items-center gap-2 cursor-pointer';
-        b1.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition cursor-pointer';
-        renderClearingBillSheet();
-      } else {
-        s2.classList.add('hidden');
-        s1.classList.remove('hidden');
-        b1.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-xs transition cursor-pointer';
-        b2.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition inline-flex items-center gap-2 cursor-pointer';
-      }
-    }
-
-    function openBillForJob(jobNumber) {
-      activeBillJobNo = jobNumber;
-      switchSheet('sheet2');
-    }
-
-    function getAllChargeEntries(rec, bill) {
-      const customRows = Array.isArray(bill?.customParticulars) ? bill.customParticulars : [];
-      const entries = [];
-
-      for (const item of CHARGE_ITEMS) {
-        if (item.group) {
-          entries.push({ ...item });
-          if (item.isPortGroup) {
-            customRows.forEach((c, idx) => {
-              entries.push({
-                id: c.id,
-                sl: String(10 + idx),
-                label: c.label || `Custom Particular ${idx + 1}`,
-                isCustom: true,
-                isPortCharge: false
-              });
-            });
+        docRef.onSnapshot((snap) => {
+          if (!snap.exists) {
+            if (sampleRecords.length > 0 || Object.keys(clearingBillsMap).length > 0) {
+              pushStateToFirestore();
+            }
+            return;
           }
-        } else {
-          entries.push({ ...item });
-        }
+          const data = snap.data() || {};
+          isApplyingRemoteSync = true;
+          try {
+            if (Array.isArray(data.users) && data.users.length > 0) {
+              DEMO_USERS = data.users.map((u, idx) => ({
+                id: u.id || DEFAULT_DEMO_USERS[idx]?.id || `acc_${idx}`,
+                userId: String(u.userId || '').trim(),
+                password: String(u.password || ''),
+                name: u.name || DEFAULT_DEMO_USERS[idx]?.name || 'User',
+                role: u.role || DEFAULT_DEMO_USERS[idx]?.role || ''
+              }));
+              localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+              renderQuickDemoAccounts();
+            }
+            if (Array.isArray(data.records)) {
+              sampleRecords = data.records;
+              localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+            }
+            if (data.bills && typeof data.bills === 'object') {
+              clearingBillsMap = data.bills;
+              localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+            }
+            if (currentUser) {
+              resetSampleForm();
+              renderSummary();
+              renderTrackerTable();
+              if (activeSheet === 'sheet2') {
+                renderClearingBillSheet();
+              }
+            }
+          } finally {
+            isApplyingRemoteSync = false;
+          }
+        }, () => {
+          // Fallback silently to localStorage if offline or permission restricted
+        });
+      } catch (err) {
+        // Fallback silently to localStorage
       }
-
-      return entries;
     }
 
-    function getItemChargeValues(rec, bill, item) {
-      const saved = (bill && bill.charges && bill.charges[item.id]) || {};
-      const cash = saved.cash === undefined ? 0 : toNum(saved.cash);
-      const transfer = saved.transfer === undefined
-        ? (item.autoDuty ? toNum(rec.totalDutyTax) : 0)
-        : toNum(saved.transfer);
-      const mode = item.isPortCharge ? (saved.mode || (bill && bill.portMode) || 'NORMAL') : 'NORMAL';
-      return { cash, transfer, mode };
+    function pushStateToFirestore() {
+      if (!firestoreDb || isApplyingRemoteSync) return;
+      try {
+        firestoreDb
+          .collection(FIRESTORE_DOC_PATH.collection)
+          .doc(FIRESTORE_DOC_PATH.docId)
+          .set({
+            users: DEMO_USERS,
+            records: sampleRecords,
+            bills: clearingBillsMap,
+            updatedAt: new Date().toISOString()
+          }, { merge: true })
+          .catch(() => {});
+      } catch (err) {
+        // Ignore cloud write errors
+      }
     }
 
-    function computeBillMetrics(rec, bill) {
-      let grandCash = 0;
-      let grandTransfer = 0;
-      let totalClearingBillExclDuty = 0;
-      let transferExclDuty = 0;
-      let nonRtgsExclDuty = 0;
-      let dutyInCash = 0;
-
-      const entries = getAllChargeEntries(rec, bill);
-      for (const item of entries) {
-        if (item.group) continue;
-        const vals = getItemChargeValues(rec, bill, item);
-        const rowTotal = vals.cash + vals.transfer;
-        grandCash += vals.cash;
-        grandTransfer += vals.transfer;
-
-        if (item.isDuty) {
-          dutyInCash += vals.cash;
-          continue;
-        }
-
-        totalClearingBillExclDuty += rowTotal;
-        transferExclDuty += vals.transfer;
-
-        if (item.isPortCharge && vals.mode === 'RTGS') {
-          continue;
-        }
-        nonRtgsExclDuty += rowTotal;
+    function parseFirebaseConfigInput(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text) return null;
+      const cleaned = text
+        .replace(/^(?:export\s+)?(?:const|let|var)\s+firebaseConfig\s*=\s*/i, '')
+        .replace(/;\s*$/, '')
+        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+        .replace(/'/g, '"')
+        .replace(/,\s*([}\]])/g, '$1');
+      const parsed = JSON.parse(cleaned);
+      if (!parsed || !parsed.projectId) {
+        throw new Error('Missing projectId');
       }
+      return parsed;
+    }
 
-      return {
-        grandCash,
-        grandTransfer,
-        totalClearingBill: totalClearingBillExclDuty,
-        transferExclDuty,
-        adjustmentAmount: Math.max(0, nonRtgsExclDuty + dutyInCash)
+    function getActiveFirebaseConfig() {
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.projectId) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.firebaseConfig);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.projectId) return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function buildFirestoreDocUrl(cfg) {
+      const dbId = encodeURIComponent('(default)');
+      const projId = encodeURIComponent(String(cfg.projectId).trim());
+      const keyParam = cfg.apiKey ? `?key=${encodeURIComponent(String(cfg.apiKey).trim())}` : '';
+      return `https://firestore.googleapis.com/v1/projects/${projId}/databases/${dbId}/documents/aci_sample_tracker_state/shared_workspace${keyParam}`;
+    }
+
+    async function syncStateToFirestore() {
+      if (!cloudSyncEndpoint) return;
+      const payload = {
+        fields: {
+          recordsJson: { stringValue: JSON.stringify(sampleRecords) },
+          billsJson: { stringValue: JSON.stringify(clearingBillsMap) },
+          usersJson: { stringValue: JSON.stringify(DEMO_USERS) },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
       };
-    }
-
-    function renderSummary() {
-      const deliveredRecs = sampleRecords.filter((r) => Boolean(r.deliveryDate));
-      let totalDuty = 0;
-      let totalBill = 0;
-      let totalAdjustment = 0;
-      let totalTransferExclDuty = 0;
-
-      for (const rec of sampleRecords) {
-        totalDuty += toNum(rec.totalDutyTax);
-        if (rec.deliveryDate) {
-          const m = computeBillMetrics(rec, clearingBillsMap[rec.jobNumber]);
-          totalBill += m.totalClearingBill;
-          totalAdjustment += m.adjustmentAmount;
-          totalTransferExclDuty += m.transferExclDuty;
-        }
-      }
-
-      document.getElementById('sumTotalSamples').textContent = String(sampleRecords.length);
-      document.getElementById('sumDelivered').textContent = String(deliveredRecs.length);
-      document.getElementById('sumTotalDuty').textContent = formatNum(totalDuty);
-      document.getElementById('sumTotalBill').textContent = formatNum(totalBill);
-      document.getElementById('sumTotalAdjusted').textContent = formatNum(totalAdjustment);
-      document.getElementById('sumPendingAdjusted').textContent = formatNum(totalTransferExclDuty);
-      document.getElementById('deliveredCountBadge').textContent = String(deliveredRecs.length);
-    }
-
-    function getFilteredRecords() {
-      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
-      const filter = document.getElementById('statusFilter')?.value || 'ALL';
-
-      return sampleRecords.filter((rec) => {
-        const bill = clearingBillsMap[rec.jobNumber] || {};
-        const isSubmitted = Boolean(bill.submitted) || ['Pending Approval', 'Approved', 'Rejected'].includes(bill.approvalStatus);
-        const adjDateVal = bill.adjustmentDate || rec.adjustedDate || '';
-        const isAdjusted = Boolean(adjDateVal) || Boolean(bill.isAdjusted);
-
-        if (filter === 'DELIVERED' && !rec.deliveryDate) return false;
-        if (filter === 'PENDING_DELIVERY' && rec.deliveryDate) return false;
-        if (filter === 'ADJUSTED' && !(isSubmitted && isAdjusted)) return false;
-        if (filter === 'UNADJUSTED' && !(isSubmitted && !isAdjusted)) return false;
-        if (filter === 'APPROVED_BILL' && bill.approvalStatus !== 'Approved') return false;
-
-        if (!q) return true;
-        return [
-          rec.jobNumber, rec.courierName, rec.courierNumber, rec.businessName,
-          rec.vatNumber, rec.boeNo, rec.goodsName, rec.remark, bill.remarks || ''
-        ].join(' ').toLowerCase().includes(q);
+      await fetch(cloudSyncEndpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
       });
     }
 
-    function onRowAdjustmentDateChange(jobNumber, dateVal) {
-      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      bill.adjustmentDate = dateVal;
-      rec.adjustedDate = dateVal;
-      if (dateVal) bill.isAdjusted = true;
-      persistAll();
-      renderTrackerTable();
-      showToast(dateVal ? `Adjustment date set for ${jobNumber}` : `Adjustment date cleared for ${jobNumber}`, 'info');
-    }
-
-    function toggleRowAdjustedStatus(jobNumber) {
-      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      const nextAdj = !(Boolean(bill.adjustmentDate) || Boolean(bill.isAdjusted));
-      bill.isAdjusted = nextAdj;
-      if (nextAdj && !bill.adjustmentDate) {
-        const today = new Date().toISOString().slice(0, 10);
-        bill.adjustmentDate = today;
-        rec.adjustedDate = today;
-      } else if (!nextAdj) {
-        bill.adjustmentDate = '';
-        rec.adjustedDate = '';
-      }
-      persistAll();
-      renderTrackerTable();
-      showToast(`${jobNumber} marked as ${nextAdj ? 'Adjusted' : 'Unadjusted'}`, 'success');
-    }
-
-    function renderTrackerTable() {
-      const rows = getFilteredRecords();
-      document.getElementById('tableCountLabel').textContent = `Showing ${rows.length} of ${sampleRecords.length} records`;
-      const tbody = document.getElementById('trackerTableBody');
-
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">No records match the current filter.</td></tr>`;
+    async function pullStateFromFirestore(showFeedback = false) {
+      if (!cloudSyncEndpoint) return;
+      const res = await fetch(cloudSyncEndpoint, { method: 'GET' });
+      if (!res.ok) {
+        if (showFeedback) showToast('Cloud read failed. Check Firestore rules.', 'warning');
         return;
       }
+      const doc = await res.json();
+      const f = doc?.fields || {};
+      let changed = false;
 
-      tbody.innerHTML = rows.map((rec) => {
-        const bill = clearingBillsMap[rec.jobNumber] || {};
-        const metrics = computeBillMetrics(rec, bill);
-        const isSubmitted = Boolean(bill.submitted) || ['Pending Approval', 'Approved', 'Rejected'].includes(bill.approvalStatus);
-        const adjDateVal = bill.adjustmentDate || rec.adjustedDate || '';
-        const isAdjusted = Boolean(adjDateVal) || Boolean(bill.isAdjusted);
-
-        const statusLabel = rec.deliveryDate ? `Delivered (${escapeHtml(rec.deliveryDate)})` : 'Pending Delivery';
-        const statusClass = rec.deliveryDate ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
-        const approvalState = bill.approvalStatus || (rec.deliveryDate ? 'Draft' : 'Not Eligible');
-
-        const adjBadge = isSubmitted
-          ? (isAdjusted
-            ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Adjusted</span>'
-            : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Unadjusted</span>')
-          : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">Unsubmitted</span>';
-
-        return `
-          <tr class="hover:bg-slate-50/80">
-            <td class="px-3 py-2.5 font-bold text-indigo-700 whitespace-nowrap">${escapeHtml(rec.jobNumber)}</td>
-            <td class="px-3 py-2.5">
-              <div class="font-bold text-slate-900">${escapeHtml(rec.businessName)}</div>
-              <div class="text-slate-500 truncate max-w-[190px]">${escapeHtml(rec.goodsName)}</div>
-            </td>
-            <td class="px-3 py-2.5">
-              <div class="font-semibold text-slate-800">${escapeHtml(rec.courierName)} (${escapeHtml(rec.courierNumber)})</div>
-              <div class="text-[11px] text-slate-500">VAT: ${escapeHtml(rec.vatNumber || '-')} | BOE: ${escapeHtml(rec.boeNo || '-')}</div>
-            </td>
-            <td class="px-3 py-2.5">
-              <div class="font-semibold text-slate-800">${escapeHtml(rec.cnfName || '-')}</div>
-              <div class="text-slate-500">${escapeHtml(rec.dutyPaymentType || '-')}</div>
-            </td>
-            <td class="px-3 py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">${rec.deliveryDate ? formatNum(metrics.totalClearingBill) : '-'}</td>
-            <td class="px-3 py-2.5 text-right font-bold text-emerald-700 whitespace-nowrap">${rec.deliveryDate ? formatNum(metrics.adjustmentAmount) : '-'}</td>
-            <td class="px-3 py-2.5 text-center whitespace-nowrap">
-              <input type="date" value="${escapeHtml(adjDateVal)}" onchange="onRowAdjustmentDateChange('${escapeHtml(rec.jobNumber)}', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px]" />
-            </td>
-            <td class="px-3 py-2.5 whitespace-nowrap">
-              <div class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${statusClass}">${statusLabel}</div>
-              <div class="mt-1 flex items-center gap-1">
-                <span class="inline-block px-2 py-0.5 rounded border text-[10px] font-bold bg-slate-50 text-slate-700 border-slate-200">${escapeHtml(approvalState)}</span>
-                ${adjBadge}
-              </div>
-            </td>
-            <td class="px-3 py-2.5 text-center whitespace-nowrap">
-              <div class="inline-flex items-center gap-1">
-                ${rec.deliveryDate ? `<button type="button" onclick="openBillForJob('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold cursor-pointer">Bill</button>` : ''}
-                ${isSubmitted ? `<button type="button" onclick="toggleRowAdjustedStatus('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg ${isAdjusted ? 'bg-amber-50 text-amber-800' : 'bg-emerald-600 text-white'} font-bold cursor-pointer">${isAdjusted ? 'Unadjust' : 'Adjust'}</button>` : ''}
-                <button type="button" onclick="openDetailsModal('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">View</button>
-                <button type="button" onclick="editSampleRecord('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold cursor-pointer">Edit</button>
-                <button type="button" onclick="deleteSampleRecord('${escapeHtml(rec.jobNumber)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer">Delete</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function ensureBillObject(rec) {
-      if (!clearingBillsMap[rec.jobNumber]) {
-        clearingBillsMap[rec.jobNumber] = {
-          billingDate: new Date().toISOString().slice(0, 10),
-          approvalStatus: 'Draft',
-          submitted: false,
-          adjustmentDate: rec.adjustedDate || '',
-          isAdjusted: Boolean(rec.adjustedDate),
-          portMode: 'NORMAL',
-          preparedByName: SIGNATORY_ROLES.preparedByName,
-          preparedByRole: SIGNATORY_ROLES.preparedByRole,
-          checkedByName: SIGNATORY_ROLES.checkedByName,
-          checkedByRole: SIGNATORY_ROLES.checkedByRole,
-          approvedByName: SIGNATORY_ROLES.approvedByName,
-          approvedByRole: SIGNATORY_ROLES.approvedByRole,
-          customApprovers: [],
-          customParticulars: [],
-          iouHolderName: DEFAULT_IOU_CONFIG.holderName,
-          iouStaffId: DEFAULT_IOU_CONFIG.staffId,
-          approvalRemarks: '',
-          remarks: rec.remark || '',
-          compactSaved: false,
-          showAllRows: true,
-          charges: {}
-        };
-      } else {
-        const b = clearingBillsMap[rec.jobNumber];
-        if (b.preparedByName === undefined) b.preparedByName = SIGNATORY_ROLES.preparedByName;
-        if (b.preparedByRole === undefined) b.preparedByRole = SIGNATORY_ROLES.preparedByRole;
-        if (b.checkedByName === undefined) b.checkedByName = SIGNATORY_ROLES.checkedByName;
-        if (b.checkedByRole === undefined) b.checkedByRole = SIGNATORY_ROLES.checkedByRole;
-        if (b.approvedByName === undefined) b.approvedByName = SIGNATORY_ROLES.approvedByName;
-        if (b.approvedByRole === undefined) b.approvedByRole = SIGNATORY_ROLES.approvedByRole;
-        if (!Array.isArray(b.customApprovers)) b.customApprovers = [];
-        if (!Array.isArray(b.customParticulars)) b.customParticulars = [];
-        if (b.iouHolderName === undefined) b.iouHolderName = DEFAULT_IOU_CONFIG.holderName;
-        if (b.iouStaffId === undefined) b.iouStaffId = DEFAULT_IOU_CONFIG.staffId;
-        if (b.remarks === undefined || b.remarks === '') b.remarks = rec.remark || '';
-        if (b.adjustmentDate === undefined) b.adjustmentDate = rec.adjustedDate || '';
-        if (b.isAdjusted === undefined) b.isAdjusted = Boolean(b.adjustmentDate);
+      if (f.recordsJson?.stringValue) {
+        const parsedRecs = JSON.parse(f.recordsJson.stringValue);
+        if (Array.isArray(parsedRecs) && JSON.stringify(parsedRecs) !== JSON.stringify(sampleRecords)) {
+          sampleRecords = parsedRecs;
+          changed = true;
+        }
       }
-      return clearingBillsMap[rec.jobNumber];
-    }
-
-    function formatIouLineText(holderName, staffId) {
-      const namePart = (holderName || '').trim() || DEFAULT_IOU_CONFIG.holderName;
-      const idPart = (staffId || '').trim() || DEFAULT_IOU_CONFIG.staffId;
-      return `Clearance cost should be adjusted with IOU(Advanced) of ${namePart}, Staff ID: ${idPart}`;
-    }
-
-    function updateIouAdjustmentLine() {
-      const nameVal = document.getElementById('cbIouHolderName')?.value ?? DEFAULT_IOU_CONFIG.holderName;
-      const idVal = document.getElementById('cbIouStaffId')?.value ?? DEFAULT_IOU_CONFIG.staffId;
-      document.getElementById('cbIouAdjustmentLine').textContent = formatIouLineText(nameVal, idVal);
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (rec) {
-        const bill = ensureBillObject(rec);
-        bill.iouHolderName = nameVal.trim() || DEFAULT_IOU_CONFIG.holderName;
-        bill.iouStaffId = idVal.trim() || DEFAULT_IOU_CONFIG.staffId;
-        persistAll();
+      if (f.billsJson?.stringValue) {
+        const parsedBills = JSON.parse(f.billsJson.stringValue);
+        if (parsedBills && typeof parsedBills === 'object' && JSON.stringify(parsedBills) !== JSON.stringify(clearingBillsMap)) {
+          clearingBillsMap = parsedBills;
+          changed = true;
+        }
       }
-    }
-
-    function populateApproverSelect(bill) {
-      const sel = document.getElementById('cbApproverSelect');
-      if (!sel) return;
-      const allApprovers = [...DEFAULT_APPROVERS, ...(bill.customApprovers || [])];
-      const currentName = (document.getElementById('cbApprovedByName')?.value ?? bill.approvedByName ?? '').trim();
-      const currentRole = (document.getElementById('cbApprovedByRole')?.value ?? bill.approvedByRole ?? '').trim();
-
-      sel.innerHTML = allApprovers.map((ap) => {
-        const label = ap.role ? `${ap.name}, ${ap.role}` : ap.name;
-        const val = `${ap.name}|${ap.role || ''}`;
-        const selected = ap.name === currentName && (ap.role || '') === currentRole ? 'selected' : '';
-        return `<option value="${escapeHtml(val)}" ${selected}>${escapeHtml(label)}</option>`;
-      }).join('');
-    }
-
-    function onApproverSelectChange(val) {
-      const [name, role] = String(val || '').split('|');
-      document.getElementById('cbApprovedByName').value = name || '';
-      document.getElementById('cbApprovedByRole').value = role || '';
-      saveCurrentClearingBill('silent');
-    }
-
-    function addCustomApprover() {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      const newName = (document.getElementById('cbApprovedByName')?.value || '').trim();
-      const newRole = (document.getElementById('cbApprovedByRole')?.value || '').trim();
-      if (!newName) {
-        showToast('Enter approver name in Approved By first, then click + Add.', 'warning');
-        return;
-      }
-      const exists = [...DEFAULT_APPROVERS, ...(bill.customApprovers || [])].some(
-        (a) => a.name.toLowerCase() === newName.toLowerCase() && (a.role || '').toLowerCase() === newRole.toLowerCase()
-      );
-      if (!exists) {
-        bill.customApprovers.push({ name: newName, role: newRole });
-      }
-      bill.approvedByName = newName;
-      bill.approvedByRole = newRole;
-      persistAll();
-      populateApproverSelect(bill);
-      showToast(`Added approver: ${newName}`, 'success');
-    }
-
-    function addCustomParticularRow() {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) {
-        showToast('Select a delivered job first.', 'warning');
-        return;
-      }
-      const bill = ensureBillObject(rec);
-      const id = `custom_${Date.now()}`;
-      bill.customParticulars.push({ id, label: 'New Particular' });
-      bill.showAllRows = true;
-      persistAll();
-      renderBillChargesRows(rec, bill);
-      showToast('New Particular row added.', 'success');
-    }
-
-    function renameCustomParticular(customId, newLabel) {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      const item = (bill.customParticulars || []).find((c) => c.id === customId);
-      if (item) {
-        item.label = newLabel;
-        persistAll();
-      }
-    }
-
-    function removeCustomParticular(customId) {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      bill.customParticulars = (bill.customParticulars || []).filter((c) => c.id !== customId);
-      if (bill.charges && bill.charges[customId]) delete bill.charges[customId];
-      persistAll();
-      renderBillChargesRows(rec, bill);
-      onChargeInputChange();
-    }
-
-    function renderApprovalBadge(bill) {
-      const badge = document.getElementById('cbApprovalBadge');
-      if (!badge) return;
-      const status = bill.approvalStatus || 'Draft';
-      const map = {
-        Approved: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-        'Pending Approval': 'bg-amber-100 text-amber-800 border-amber-300',
-        Rejected: 'bg-rose-100 text-rose-800 border-rose-300',
-        Draft: 'bg-slate-100 text-slate-700 border-slate-300'
-      };
-      badge.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${map[status] || map.Draft}`;
-      badge.textContent = status;
-    }
-
-    function onSelectBillJob(jobNo) {
-      activeBillJobNo = jobNo;
-      renderClearingBillSheet();
-    }
-
-    function formatBillTitle(businessName) {
-      const bName = (businessName || '').trim() || 'CB Core';
-      return `${bName} CLEARING & FORWARDING BILL (IMPORT SAMPLE)`;
-    }
-
-    function renderClearingBillSheet() {
-      const delivered = sampleRecords.filter((r) => Boolean(r.deliveryDate));
-      const selector = document.getElementById('cbJobSelector');
-      const emptyEl = document.getElementById('cbEmptyState');
-      const sheetEl = document.getElementById('cbSheetContainer');
-
-      if (!delivered.length) {
-        selector.innerHTML = '';
-        emptyEl.classList.remove('hidden');
-        sheetEl.classList.add('hidden');
-        return;
-      }
-
-      emptyEl.classList.add('hidden');
-      sheetEl.classList.remove('hidden');
-
-      if (!activeBillJobNo || !delivered.some((r) => r.jobNumber === activeBillJobNo)) {
-        activeBillJobNo = delivered[0].jobNumber;
-      }
-
-      selector.innerHTML = delivered.map((r) => (
-        `<option value="${escapeHtml(r.jobNumber)}" ${r.jobNumber === activeBillJobNo ? 'selected' : ''}>${escapeHtml(r.jobNumber)} — ${escapeHtml(r.businessName)}</option>`
-      )).join('');
-
-      const rec = delivered.find((r) => r.jobNumber === activeBillJobNo);
-      const bill = ensureBillObject(rec);
-
-      document.getElementById('cbSheetHeading').textContent = formatBillTitle(rec.businessName);
-      document.getElementById('cbDisplayJobNo').textContent = rec.jobNumber;
-      document.getElementById('cbBillingDate').value = bill.billingDate || '';
-      document.getElementById('cbBusinessName').textContent = rec.businessName || '-';
-      document.getElementById('cbCourierInfo').textContent = `${rec.courierName || '-'} (${rec.courierNumber || '-'})`;
-      document.getElementById('cbGoodsName').textContent = rec.goodsName || '-';
-      document.getElementById('cbBoeInfo').textContent = `${rec.boeNo || '-'} (${rec.boeDate || '-'})`;
-      document.getElementById('cbInvoiceInfo').textContent = `${rec.invoiceNo || '-'} | ${formatNum(rec.invoiceValue)}`;
-      document.getElementById('cbVatIrcInfo').textContent = `VAT: ${rec.vatNumber || '-'} | IRC: ${rec.ircNumber || '-'}`;
-      document.getElementById('cbDutyDeliveryInfo').textContent = `Duty: ${formatNum(rec.totalDutyTax)} | Del: ${rec.deliveryDate || '-'}`;
-
-      document.getElementById('cbBillRemarks').value = bill.remarks || rec.remark || '';
-      document.getElementById('cbApprovalRemarks').value = bill.approvalRemarks || '';
-
-      document.getElementById('cbPreparedByName').value = bill.preparedByName ?? SIGNATORY_ROLES.preparedByName;
-      document.getElementById('cbPreparedByRole').value = bill.preparedByRole ?? SIGNATORY_ROLES.preparedByRole;
-      document.getElementById('cbCheckedByName').value = bill.checkedByName ?? SIGNATORY_ROLES.checkedByName;
-      document.getElementById('cbCheckedByRole').value = bill.checkedByRole ?? SIGNATORY_ROLES.checkedByRole;
-      document.getElementById('cbApprovedByName').value = bill.approvedByName ?? SIGNATORY_ROLES.approvedByName;
-      document.getElementById('cbApprovedByRole').value = bill.approvedByRole ?? SIGNATORY_ROLES.approvedByRole;
-
-      populateApproverSelect(bill);
-
-      const iouName = bill.iouHolderName ?? DEFAULT_IOU_CONFIG.holderName;
-      const iouId = bill.iouStaffId ?? DEFAULT_IOU_CONFIG.staffId;
-      document.getElementById('cbIouHolderName').value = iouName;
-      document.getElementById('cbIouStaffId').value = iouId;
-      document.getElementById('cbIouAdjustmentLine').textContent = formatIouLineText(iouName, iouId);
-
-      renderApprovalBadge(bill);
-      renderBillChargesRows(rec, bill);
-    }
-
-    function renderBillChargesRows(rec, bill) {
-      const tbody = document.getElementById('cbChargesBody');
-      const compactSaved = Boolean(bill.compactSaved) && !bill.showAllRows;
-      const toggleBtn = document.getElementById('toggleAllRowsBtn');
-      if (toggleBtn) toggleBtn.textContent = compactSaved ? 'Show All Rows' : 'Hide Empty Rows';
-
-      const entries = getAllChargeEntries(rec, bill);
-      const activeIds = new Set();
-      for (const item of entries) {
-        if (item.group) continue;
-        const vals = getItemChargeValues(rec, bill, item);
-        if (vals.cash !== 0 || vals.transfer !== 0 || item.isCustom) {
-          activeIds.add(item.id);
+      if (f.usersJson?.stringValue) {
+        const parsedUsers = JSON.parse(f.usersJson.stringValue);
+        if (Array.isArray(parsedUsers) && parsedUsers.length > 0 && JSON.stringify(parsedUsers) !== JSON.stringify(DEMO_USERS)) {
+          DEMO_USERS = parsedUsers;
+          renderQuickDemoAccounts();
+          changed = true;
         }
       }
 
-      const rowsHtml = entries.map((item) => {
-        if (item.group) {
-          const portModeControl = item.isPortGroup ? `
-            <span class="float-right inline-flex items-center gap-1 no-print">
-              <span class="text-[10px] font-bold text-slate-600">Port Mode:</span>
-              <select id="cbPortModeSelect" onchange="onPortModeChange(this.value)" class="rtgs-select">
-                <option value="NORMAL" ${(bill.portMode || 'NORMAL') === 'NORMAL' ? 'selected' : ''}>Normal</option>
-                <option value="RTGS" ${bill.portMode === 'RTGS' ? 'selected' : ''}>RTGS</option>
-              </select>
-            </span>
-          ` : '';
-          return `<tr class="bill-group-row"><td colspan="5">${escapeHtml(item.group)}${portModeControl}</td></tr>`;
-        }
-
-        const vals = getItemChargeValues(rec, bill, item);
-        const rowTotal = vals.cash + vals.transfer;
-        const hideRow = compactSaved && vals.cash === 0 && vals.transfer === 0 && !item.isCustom;
-
-        const labelHtml = item.isCustom
-          ? `
-            <div class="flex items-center justify-between gap-1">
-              <input type="text" value="${escapeHtml(item.label)}" oninput="renameCustomParticular('${escapeHtml(item.id)}', this.value)" class="bill-text-input font-semibold text-slate-900" />
-              <button type="button" onclick="removeCustomParticular('${escapeHtml(item.id)}')" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold no-print cursor-pointer" title="Remove">x</button>
-            </div>
-          `
-          : `
-            <div class="flex items-center justify-between gap-1">
-              <span>${escapeHtml(item.label)}</span>
-              ${item.isPortCharge ? `
-                <select data-port-mode-id="${escapeHtml(item.id)}" onchange="onChargeInputChange()" class="rtgs-select no-print">
-                  <option value="NORMAL" ${vals.mode !== 'RTGS' ? 'selected' : ''}>Norm</option>
-                  <option value="RTGS" ${vals.mode === 'RTGS' ? 'selected' : ''}>RTGS</option>
-                </select>
-              ` : ''}
-            </div>
-          `;
-
-        return `
-          <tr class="${hideRow ? 'bill-hidden-row' : ''}">
-            <td class="text-center font-bold">${escapeHtml(item.sl)}</td>
-            <td>${labelHtml}</td>
-            <td><input type="number" step="0.01" data-charge-id="${escapeHtml(item.id)}" data-col="cash" value="${vals.cash ? vals.cash.toFixed(2) : ''}" placeholder="0.00" oninput="onChargeInputChange()" class="bill-num-input" /></td>
-            <td><input type="number" step="0.01" data-charge-id="${escapeHtml(item.id)}" data-col="transfer" value="${vals.transfer ? vals.transfer.toFixed(2) : ''}" placeholder="0.00" oninput="onChargeInputChange()" class="bill-num-input" /></td>
-            <td id="rowTotal_${escapeHtml(item.id)}" class="text-right font-bold">${rowTotal ? formatNum(rowTotal) : ''}</td>
-          </tr>
-        `;
-      }).join('');
-
-      const metrics = computeBillMetrics(rec, bill);
-      const footerHtml = `
-        <tr class="bill-total-row">
-          <td colspan="2" class="text-right uppercase">Total Clearing Bill (Excl. Customs Duty)</td>
-          <td id="cbGrandCash" class="text-right">${formatNum(metrics.grandCash)}</td>
-          <td id="cbGrandTransfer" class="text-right">${formatNum(metrics.grandTransfer)}</td>
-          <td id="cbGrandTotal" class="text-right">${formatNum(metrics.totalClearingBill)}</td>
-        </tr>
-        <tr>
-          <td colspan="4" class="text-right font-bold">Bank / Transfer Sum (Excl. Customs Duty)</td>
-          <td id="cbTransferExclDuty" class="text-right font-bold">${formatNum(metrics.transferExclDuty)}</td>
-        </tr>
-        <tr>
-          <td colspan="4" class="text-right font-bold">Adjustment Amount (Excl. Duty &amp; RTGS; Incl. Cash Duty)</td>
-          <td id="cbNetPayable" class="text-right font-bold">${formatNum(metrics.adjustmentAmount)}</td>
-        </tr>
-      `;
-
-      tbody.innerHTML = rowsHtml + footerHtml;
-    }
-
-    function onPortModeChange(modeVal) {
-      document.querySelectorAll('#cbChargesBody select[data-port-mode-id]').forEach((s) => { s.value = modeVal; });
-      onChargeInputChange();
-    }
-
-    function toggleShowAllChargeRows() {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      const currentlyCompact = Boolean(bill.compactSaved) && !bill.showAllRows;
-      bill.showAllRows = currentlyCompact;
-      if (!currentlyCompact) bill.compactSaved = true;
-      persistAll();
-      renderBillChargesRows(rec, bill);
-    }
-
-    function onChargeInputChange() {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-      const inputs = document.querySelectorAll('#cbChargesBody input[data-charge-id]');
-      const modeSelects = document.querySelectorAll('#cbChargesBody select[data-port-mode-id]');
-      const rowMap = {};
-
-      for (const inp of inputs) {
-        const id = inp.getAttribute('data-charge-id');
-        const col = inp.getAttribute('data-col');
-        if (!rowMap[id]) rowMap[id] = { cash: 0, transfer: 0, mode: bill.portMode || 'NORMAL' };
-        rowMap[id][col] = toNum(inp.value);
-      }
-      for (const sel of modeSelects) {
-        const id = sel.getAttribute('data-port-mode-id');
-        if (!rowMap[id]) rowMap[id] = { cash: 0, transfer: 0, mode: 'NORMAL' };
-        rowMap[id].mode = sel.value || 'NORMAL';
-      }
-
-      const tempBill = { ...bill, charges: rowMap };
-      const metrics = computeBillMetrics(rec, tempBill);
-
-      for (const [id, vals] of Object.entries(rowMap)) {
-        const sum = vals.cash + vals.transfer;
-        const cell = document.getElementById(`rowTotal_${id}`);
-        if (cell) cell.textContent = sum ? formatNum(sum) : '';
-      }
-
-      document.getElementById('cbGrandCash').textContent = formatNum(metrics.grandCash);
-      document.getElementById('cbGrandTransfer').textContent = formatNum(metrics.grandTransfer);
-      document.getElementById('cbGrandTotal').textContent = formatNum(metrics.totalClearingBill);
-      document.getElementById('cbTransferExclDuty').textContent = formatNum(metrics.transferExclDuty);
-      document.getElementById('cbNetPayable').textContent = formatNum(metrics.adjustmentAmount);
-    }
-
-    function syncBillCommentToRecord(val) {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (rec) rec.remark = val;
-      saveCurrentClearingBill('silent');
-    }
-
-    function saveCurrentClearingBill(mode = 'save') {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      const bill = ensureBillObject(rec);
-
-      bill.billingDate = document.getElementById('cbBillingDate').value;
-      bill.preparedByName = document.getElementById('cbPreparedByName')?.value.trim() ?? '';
-      bill.preparedByRole = document.getElementById('cbPreparedByRole')?.value.trim() ?? '';
-      bill.checkedByName = document.getElementById('cbCheckedByName')?.value.trim() ?? '';
-      bill.checkedByRole = document.getElementById('cbCheckedByRole')?.value.trim() ?? '';
-      bill.approvedByName = document.getElementById('cbApprovedByName')?.value.trim() ?? '';
-      bill.approvedByRole = document.getElementById('cbApprovedByRole')?.value.trim() ?? '';
-      bill.iouHolderName = document.getElementById('cbIouHolderName')?.value.trim() || DEFAULT_IOU_CONFIG.holderName;
-      bill.iouStaffId = document.getElementById('cbIouStaffId')?.value.trim() || DEFAULT_IOU_CONFIG.staffId;
-      bill.approvalRemarks = document.getElementById('cbApprovalRemarks').value.trim();
-      const commentVal = document.getElementById('cbBillRemarks').value.trim();
-      bill.remarks = commentVal;
-      rec.remark = commentVal;
-      const portSel = document.getElementById('cbPortModeSelect');
-      if (portSel) bill.portMode = portSel.value;
-
-      const charges = {};
-      document.querySelectorAll('#cbChargesBody input[data-charge-id]').forEach((inp) => {
-        const id = inp.getAttribute('data-charge-id');
-        const col = inp.getAttribute('data-col');
-        if (!charges[id]) charges[id] = { cash: 0, transfer: 0, mode: bill.portMode || 'NORMAL' };
-        charges[id][col] = toNum(inp.value);
-      });
-      document.querySelectorAll('#cbChargesBody select[data-port-mode-id]').forEach((sel) => {
-        const id = sel.getAttribute('data-port-mode-id');
-        if (!charges[id]) charges[id] = { cash: 0, transfer: 0, mode: 'NORMAL' };
-        charges[id].mode = sel.value || 'NORMAL';
-      });
-      bill.charges = charges;
-
-      if (mode === 'save') {
-        bill.compactSaved = true;
-        bill.showAllRows = false;
-      }
-
-      persistAll();
-      renderSummary();
-      renderTrackerTable();
-      if (mode === 'save') {
-        renderBillChargesRows(rec, bill);
-        showToast(`Clearing Bill saved for ${rec.jobNumber}.`, 'success');
-      }
-    }
-
-    function updateBillApprovalStatus(newStatus) {
-      const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo);
-      if (!rec) return;
-      saveCurrentClearingBill('silent');
-      const bill = ensureBillObject(rec);
-      bill.approvalStatus = newStatus;
-      if (newStatus === 'Pending Approval' || newStatus === 'Approved') bill.submitted = true;
-      persistAll();
-      renderApprovalBadge(bill);
-      renderTrackerTable();
-      showToast(`Bill status set to "${newStatus}" for ${rec.jobNumber}`, 'success');
-    }
-
-    function printSinglePageBill() {
-      switchSheet('sheet2');
-      saveCurrentClearingBill('silent');
-      renderClearingBillSheet();
-      showToast('Tip: Uncheck "Headers and footers" in Print settings to hide top title & URL.', 'info');
-      requestAnimationFrame(() => setTimeout(() => window.print(), 140));
-    }
-
-    function openDetailsModal(jobNumber) {
-      const rec = sampleRecords.find((r) => r.jobNumber === jobNumber);
-      if (!rec) return;
-      document.getElementById('modalTitle').textContent = `Sample Details — ${rec.jobNumber}`;
-      const rows = Object.entries(rec).map(([k, v]) => (
-        `<div class="flex justify-between gap-4 border-b border-slate-100 py-1"><span class="font-bold text-slate-600">${escapeHtml(k)}</span><span class="text-slate-900 text-right">${escapeHtml(String(v ?? '-'))}</span></div>`
-      )).join('');
-      document.getElementById('modalContent').innerHTML = rows;
-      const m = document.getElementById('detailsModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function closeDetailsModal() {
-      const m = document.getElementById('detailsModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function getPublicShareUrl() {
-      const origin = window.location.origin || '';
-      const pathname = window.location.pathname || '';
-      if (origin && origin !== 'null' && !origin.startsWith('file:')) return `${origin}${pathname}`;
-      return 'https://arkojaman2017-byte.github.io/aci-sample-tracker/';
-    }
-
-    function buildSharePayload() {
-      const mode = document.getElementById('shareModeSelect')?.value || 'APP_LINK';
-      const url = getPublicShareUrl();
-      if (mode === 'ACTIVE_BILL') {
-        const rec = sampleRecords.find((r) => r.jobNumber === activeBillJobNo) || sampleRecords.find((r) => Boolean(r.deliveryDate));
-        if (rec) {
-          const bill = clearingBillsMap[rec.jobNumber] || {};
-          const m = computeBillMetrics(rec, bill);
-          return {
-            text: `Clearing Bill ${rec.jobNumber} | ${rec.businessName || '-'} | Total Bill: BDT ${formatNum(m.totalClearingBill)} | Adj: BDT ${formatNum(m.adjustmentAmount)} | Link: ${url}`,
-            url
-          };
-        }
-      }
-      if (mode === 'LATEST_SAMPLE' && sampleRecords[0]) {
-        const r = sampleRecords[0];
-        return {
-          text: `Sample Job ${r.jobNumber} | ${r.businessName || '-'} | ${r.goodsName || '-'} | Duty: BDT ${formatNum(r.totalDutyTax)} | Link: ${url}`,
-          url
-        };
-      }
-      return { text: `ACI Import Sample Tracker & Clearing Bill:\n${url}`, url };
-    }
-
-    function openWebShareModal() {
-      refreshWebSharePreview();
-      const m = document.getElementById('webShareModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function closeWebShareModal() {
-      const m = document.getElementById('webShareModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function refreshWebSharePreview() {
-      const p = buildSharePayload();
-      document.getElementById('shareUrlInput').value = p.url;
-      document.getElementById('shareMessageTextarea').value = p.text;
-    }
-
-    function copyTextFromInput(id, msg) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.select();
-      document.execCommand('copy');
-      showToast(msg || 'Copied!', 'success');
-    }
-
-    async function triggerNativeWebShare() {
-      const url = document.getElementById('shareUrlInput').value;
-      const text = document.getElementById('shareMessageTextarea').value;
-      if (typeof navigator.share === 'function') {
+      if (changed) {
         try {
-          await navigator.share({ title: 'Import Sample Tracker', text, url });
-          showToast('Shared successfully!', 'success');
-          return;
+          localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+          localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+          localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+        } catch (e) {}
+        renderSummary();
+        renderTrackerTable();
+        if (activeSheet === 'sheet2') renderClearingBillSheet();
+        if (showFeedback) showToast('Synced latest data from Firebase Cloud!', 'success');
+      } else if (showFeedback) {
+        showToast('Firebase Cloud is connected and up to date.', 'info');
+      }
+    }
+
+    function initCloudSyncFromConfig(cfg, showFeedback = false) {
+      clearInterval(cloudPollTimer);
+      if (!cfg || !cfg.projectId) {
+        cloudSyncEndpoint = '';
+        return;
+      }
+      cloudSyncEndpoint = buildFirestoreDocUrl(cfg);
+      pullStateFromFirestore(showFeedback).catch(() => {});
+      cloudPollTimer = setInterval(() => {
+        pullStateFromFirestore(false).catch(() => {});
+      }, 8000);
+    }
+
+    function openCloudSyncModal() {
+      const el = document.getElementById('firebaseConfigTextarea');
+      if (el) {
+        try {
+          el.value = localStorage.getItem(STORAGE_KEYS.firebaseConfig) || '';
         } catch (e) {}
       }
-      copyTextFromInput('shareMessageTextarea', 'Summary & link copied to clipboard!');
+      const m = document.getElementById('cloudSyncModal');
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
+    function closeCloudSyncModal() {
+      const m = document.getElementById('cloudSyncModal');
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+
+    function saveFirebaseConfigFromModal() {
+      const raw = (document.getElementById('firebaseConfigTextarea')?.value || '').trim();
+      if (!raw) {
+        try { localStorage.removeItem(STORAGE_KEYS.firebaseConfig); } catch (e) {}
+        closeCloudSyncModal();
+        showToast('Firebase config cleared.', 'info');
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.firebaseConfig, raw);
+        closeCloudSyncModal();
+        showToast('Firebase config saved locally. Share it here to wire live Firestore sync!', 'success');
+      } catch (e) {
+        showToast('Could not save Firebase config.', 'warning');
+      }
     }
 
     function exportCsvReport() {
@@ -2103,6 +1958,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadInitialData();
       renderQuickDemoAccounts();
+      initFirebaseCloudSync();
       try {
         const savedSession = sessionStorage.getItem(STORAGE_KEYS.session);
         if (savedSession) {
