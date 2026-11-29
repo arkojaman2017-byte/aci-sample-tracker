@@ -1124,69 +1124,183 @@
 
     // Optional: Paste your Firebase Web Config here so all browsers/devices auto-connect
     const EMBEDDED_FIREBASE_CONFIG = null;
+
+    const DEFAULT_DEMO_USERS = [
+      { id: 'acc_monir', userId: 'moniruzzaman', password: 'Monir@2026', name: 'Md. Moniruzzaman', role: 'Assistant Commercial Officer, Self C&F, Dhaka' },
+      { id: 'acc_kawsar', userId: 'abukawsar', password: 'Kawsar@2026', name: 'Md. Abu Kawsar', role: 'Manager-Self C&F, Dhaka' },
       { id: 'acc_shahed', userId: 'shahedkabir', password: 'Shahed@2026', name: 'Shahed Kabir', role: 'Manager, Commercial' }
     ];
+    function toNum(v) {
+      const n = parseFloat(String(v ?? '').replace(/,/g, '').trim());
+      return Number.isFinite(n) ? n : 0;
+    }
 
-    const SIGNATORY_ROLES = {
-      preparedByName: 'Moniruzzaman',
-      preparedByRole: 'Assistant Commercial Officer, Self C&F, Dhaka',
-      checkedByName: 'Md. Abu Kawsar',
-      checkedByRole: 'Manager-Self C&F, Dhaka',
-      approvedByName: 'Shahed Kabir',
-      approvedByRole: 'Manager, Commercial'
-    };
+    function autofillAccount(userId, password) {
+      const idEl = document.getElementById('loginUserId');
+      const passEl = document.getElementById('loginPassword');
+      if (idEl) idEl.value = userId || '';
+      if (passEl) passEl.value = password || '';
+    }
 
-    const DEFAULT_IOU_CONFIG = {
-      holderName: 'Md. Moniruzzaman',
-      staffId: '36353'
-    };
+    function renderQuickDemoAccounts() {
+      const box = document.getElementById('quickDemoAccountsList');
+      if (!box) return;
+      box.innerHTML = DEMO_USERS.map((acc) => `
+        <button
+          type="button"
+          onclick="autofillAccount('${escapeHtml(acc.userId)}', '${escapeHtml(acc.password)}')"
+          class="w-full text-left rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/70 hover:border-indigo-200 px-3 py-2 transition flex items-center justify-between gap-2 cursor-pointer"
+        >
+          <div>
+            <div class="font-bold text-slate-800">${escapeHtml(acc.name)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(acc.role || '')}</div>
+          </div>
+          <div class="text-right font-mono text-[11px] text-indigo-700 shrink-0">
+            <div>ID: ${escapeHtml(acc.userId)}</div>
+            <div>Pass: ${escapeHtml(acc.password)}</div>
+          </div>
+        </button>
+      `).join('');
+    }
 
-    const DEFAULT_APPROVERS = [
-      { name: 'Akil Haider', role: '' },
-      { name: 'Shahed Kabir', role: 'Manager, Commercial' }
-    ];
+    function enterDashboard() {
+      const loginScreen = document.getElementById('loginScreen');
+      const appContainer = document.getElementById('appContainer');
+      const badge = document.getElementById('activeUserBadge');
+      if (loginScreen) loginScreen.classList.add('hidden');
+      if (appContainer) appContainer.classList.remove('hidden');
+      if (badge && currentUser) {
+        badge.textContent = `${currentUser.name} (${currentUser.role || currentUser.userId})`;
+      }
+      resetSampleForm();
+      renderSummary();
+      renderTrackerTable();
+      if (activeSheet === 'sheet2') {
+        renderClearingBillSheet();
+      }
+    }
 
-    const CHARGE_ITEMS = [
-      { id: 'duty_tax', sl: '1', label: 'Customs Duty & Taxes', isDuty: true, autoDuty: true },
-      { id: 'assoc_fee', sl: '2', label: 'Association Fee (Receipt)' },
-      { id: 'noc_fee', sl: '3', label: 'Shipping Charge / NOC (Receipt)' },
-      { id: 'challan_fee', sl: '4', label: 'Treasury Challan / Survey Report' },
-      { id: 'awb_urgent', sl: '5', label: 'AWB Collection / Urgent Fee' },
-      { id: 'flyover_toll', sl: '6', label: 'Flyover / Toll Fare' },
+    function handleLogin(event) {
+      if (event) event.preventDefault();
+      const inputId = (document.getElementById('loginUserId')?.value || '').trim();
+      const inputPass = (document.getElementById('loginPassword')?.value || '').trim();
 
-      { group: 'PORT CHARGES', isPortGroup: true },
-      { id: 'godown_charge', sl: '1', label: 'Godown Charge (Receipt)', isPortCharge: true },
-      { id: 'demurrage', sl: '2', label: 'Demurrage', isPortCharge: true },
-      { id: 'port_vat', sl: '3', label: 'Port VAT', isPortCharge: true },
-      { id: 'cool_room', sl: '4', label: 'Cool Room Charge', isPortCharge: true },
-      { id: 'forklift', sl: '5', label: 'Forklift / Crane Charge', isPortCharge: true },
-      { id: 'semi_auto', sl: '6', label: 'Semi-Automation Charge', isPortCharge: true },
-      { id: 'dgr_charge', sl: '7', label: 'DGR Charge', isPortCharge: true },
-      { id: 'irp_charge', sl: '8', label: 'IRP Charge', isPortCharge: true },
-      { id: 'awb_missing', sl: '9', label: 'AWB Missing / Amendment Charge', isPortCharge: true },
-      { id: 'assessment_exp', sl: '10', label: 'Customs Assessment Expenses' },
-      { id: 'delivery_exp', sl: '11', label: 'Delivery Expenses' },
-      { id: 'exam_exp', sl: '12', label: 'Examination Expenses' },
-      { id: 'photocopy_type', sl: '13', label: 'Photo copy & Computer type' },
-      { id: 'out_loader', sl: '14', label: 'Delivery / out loader' },
-      { id: 'transport_exp', sl: '15', label: 'Transport' }
-    ];
+      const matched = DEMO_USERS.find(
+        (u) => String(u.userId || '').trim().toLowerCase() === inputId.toLowerCase() && String(u.password || '') === inputPass
+      );
 
-    let DEMO_USERS = DEFAULT_DEMO_USERS.map((u) => ({ ...u }));
+      if (!matched) {
+        showToast('Invalid User ID or Password. Check credentials or click a Quick Demo Account.', 'warning');
+        return;
+      }
 
-    let currentUser = null;
-    let sampleRecords = [];
-    let clearingBillsMap = {};
-    let activeSheet = 'sheet1';
-    let activeBillJobNo = '';
-    let firestoreDb = null;
-    let isApplyingRemoteSync = false;
-    let lastCloudSnapshot = '';
+      currentUser = { ...matched };
+      try {
+        sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
+      } catch (e) {}
+      enterDashboard();
+      showToast(`Welcome, ${matched.name}!`, 'success');
+    }
 
-    function getFirestoreRestBaseUrl(cfg) {
-      if (!cfg || !cfg.projectId) return '';
-      const dbName = encodeURIComponent('(default)');
-      return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${dbName}/documents`;
+    function handleLogout() {
+      currentUser = null;
+      try {
+        sessionStorage.removeItem(STORAGE_KEYS.session);
+      } catch (e) {}
+      const appContainer = document.getElementById('appContainer');
+      const loginScreen = document.getElementById('loginScreen');
+      if (appContainer) appContainer.classList.add('hidden');
+      if (loginScreen) loginScreen.classList.remove('hidden');
+      const first = DEMO_USERS[0] || DEFAULT_DEMO_USERS[0];
+      if (first) autofillAccount(first.userId, first.password);
+      showToast('Signed out.', 'info');
+    }
+
+    function openCredentialsModal() {
+      const modal = document.getElementById('credentialsModal');
+      const sel = document.getElementById('credAccountSelect');
+      if (sel) {
+        sel.innerHTML = DEMO_USERS.map((u) => (
+          `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)} (Current ID: ${escapeHtml(u.userId)})</option>`
+        )).join('');
+        if (currentUser && DEMO_USERS.some((u) => u.id === currentUser.id)) {
+          sel.value = currentUser.id;
+        }
+      }
+      onSelectCredentialAccount();
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeCredentialsModal() {
+      const modal = document.getElementById('credentialsModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function onSelectCredentialAccount() {
+      const selId = document.getElementById('credAccountSelect')?.value;
+      const acc = DEMO_USERS.find((u) => u.id === selId) || DEMO_USERS[0];
+      const idInp = document.getElementById('credNewUserId');
+      const passInp = document.getElementById('credNewPassword');
+      if (acc && idInp) idInp.value = acc.userId || '';
+      if (acc && passInp) passInp.value = acc.password || '';
+    }
+
+    function handleSaveCredentials(event) {
+      if (event) event.preventDefault();
+      const selId = document.getElementById('credAccountSelect')?.value;
+      const newUserId = (document.getElementById('credNewUserId')?.value || '').trim();
+      const newPassword = (document.getElementById('credNewPassword')?.value || '').trim();
+
+      if (!newUserId || !newPassword) {
+        showToast('Both User ID and Password are required.', 'warning');
+        return;
+      }
+
+      const duplicate = DEMO_USERS.some(
+        (u) => u.id !== selId && String(u.userId || '').trim().toLowerCase() === newUserId.toLowerCase()
+      );
+      if (duplicate) {
+        showToast('This User ID is already used by another account.', 'warning');
+        return;
+      }
+
+      const idx = DEMO_USERS.findIndex((u) => u.id === selId);
+      if (idx === -1) return;
+
+      DEMO_USERS[idx] = {
+        ...DEMO_USERS[idx],
+        userId: newUserId,
+        password: newPassword
+      };
+
+      if (currentUser && currentUser.id === DEMO_USERS[idx].id) {
+        currentUser = { ...DEMO_USERS[idx] };
+        try {
+          sessionStorage.setItem(STORAGE_KEYS.session, JSON.stringify(currentUser));
+        } catch (e) {}
+      }
+
+      persistAll();
+      renderQuickDemoAccounts();
+      autofillAccount(newUserId, newPassword);
+      closeCredentialsModal();
+      showToast(`Updated credentials for ${DEMO_USERS[idx].name}!`, 'success');
+    }
+
+    function resetCredentialsToDefault() {
+      DEMO_USERS = DEFAULT_DEMO_USERS.map((u) => ({ ...u }));
+      persistAll();
+      renderQuickDemoAccounts();
+      onSelectCredentialAccount();
+      const first = DEMO_USERS[0];
+      if (first) autofillAccount(first.userId, first.password);
+      showToast('Default User IDs & Passwords restored.', 'info');
     }
 
     function getActiveFirebaseConfig() {
