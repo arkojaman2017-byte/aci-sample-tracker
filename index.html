@@ -246,9 +246,14 @@
           <span class="font-bold text-slate-700">Sync Status:</span>
           <span id="cloudSyncStatusText" class="font-bold text-indigo-700">Initializing...</span>
         </div>
+        <div class="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+          <span class="font-bold text-slate-700">Last Cloud Activity:</span>
+          <span id="cloudSyncLastActivity" class="font-semibold text-slate-600">Waiting...</span>
+        </div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="pushLocalDataToCloud()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Sync Now</button>
+        <button type="button" onclick="pullLatestFromCloudNow()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Pull From Cloud</button>
+        <button type="button" onclick="pushLocalDataToCloud()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Push To Cloud</button>
         <button type="button" onclick="closeCloudSyncModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">Done</button>
       </div>
     </div>
@@ -430,7 +435,7 @@
 
             <div>
               <label class="block font-semibold text-slate-700 mb-1">C&amp;F Name</label>
-              <input id="f_cnfName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" value="Self C&amp;F, Dhaka" />
+              <input id="f_cnfName" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2" value="Self C&F, Dhaka" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Cargo Arrival Date</label>
@@ -1643,7 +1648,6 @@
     }
 
     function addCustomParticularRow() {
-      const label = prompt ? '' : '';
       const nameInput = document.getElementById('cbBillRemarks');
       if (nameInput) {
         nameInput.value = `${nameInput.value ? nameInput.value + ' | ' : ''}Additional Particular`;
@@ -1862,7 +1866,7 @@
 
       if (selector) {
         selector.innerHTML = deliveredRecs.map((r) => (
-          `<option value="${escapeHtml(r.jobNumber)}" ${r.jobNumber === activeBillJobNo ? 'selected' : ''}>${escapeHtml(r.jobNumber)} — ${escapeHtml(r.businessName)}</option>`
+          `<option value="${escapeHtml(r.jobNumber)}" ${r.jobNumber === activeBillJobNo ? 'selected' : ''}>${escapeHtml(r.jobNumber)} — ${escapeHtml(r.businessName)} (${escapeHtml(r.goodsName)})</option>`
         )).join('');
       }
 
@@ -1875,20 +1879,20 @@
       document.getElementById('cbBusinessName').textContent = rec.businessName || '-';
       document.getElementById('cbCourierInfo').textContent = `${rec.courierName || '-'} (${rec.courierNumber || '-'})`;
       document.getElementById('cbGoodsName').textContent = rec.goodsName || '-';
-      document.getElementById('cbBoeInfo').textContent = `${rec.boeNo || '-'} | ${rec.boeDate || '-'}`;
-      document.getElementById('cbInvoiceInfo').textContent = `${rec.invoiceNo || '-'} | ${formatNum(rec.invoiceValue)}`;
+      document.getElementById('cbBoeInfo').textContent = `${rec.boeNo || '-'} (${rec.boeDate || '-'})`;
+      document.getElementById('cbInvoiceInfo').textContent = `${rec.invoiceNo || '-'} (${formatNum(rec.invoiceValue)})`;
       document.getElementById('cbVatIrcInfo').textContent = `${rec.vatNumber || '-'} / ${rec.ircNumber || '-'}`;
-      document.getElementById('cbDutyDeliveryInfo').textContent = `Duty: ${formatNum(rec.totalDutyTax)} | Del: ${rec.deliveryDate || '-'}`;
+      document.getElementById('cbDutyDeliveryInfo').textContent = `BDT ${formatNum(rec.totalDutyTax)} | Del: ${rec.deliveryDate || '-'}`;
 
       document.getElementById('cbBillRemarks').value = bill.remarks || rec.remark || '';
       document.getElementById('cbApprovalRemarks').value = bill.approvalRemarks || '';
-
       document.getElementById('cbPreparedByName').value = bill.preparedByName ?? SIGNATORY_ROLES.preparedByName;
       document.getElementById('cbPreparedByRole').value = bill.preparedByRole ?? SIGNATORY_ROLES.preparedByRole;
       document.getElementById('cbCheckedByName').value = bill.checkedByName ?? SIGNATORY_ROLES.checkedByName;
       document.getElementById('cbCheckedByRole').value = bill.checkedByRole ?? SIGNATORY_ROLES.checkedByRole;
       document.getElementById('cbApprovedByName').value = bill.approvedByName ?? SIGNATORY_ROLES.approvedByName;
       document.getElementById('cbApprovedByRole').value = bill.approvedByRole ?? SIGNATORY_ROLES.approvedByRole;
+
       populateApproverSelect(bill);
 
       const iouNameVal = bill.iouHolderName ?? DEFAULT_IOU_CONFIG.holderName;
@@ -1905,13 +1909,71 @@
       switchSheet('sheet2');
       saveCurrentClearingBill('silent');
       renderClearingBillSheet();
-      requestAnimationFrame(() => setTimeout(() => window.print(), 120));
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
+            window.print();
+          } catch (err) {
+            showToast('Use browser Print (Ctrl/Cmd + P) to print this 1-page bill.', 'warning');
+          }
+        }, 150);
+      });
+    }
+
+    function setCloudStatusUI(statusText, activityText, isError = false) {
+      const st = document.getElementById('cloudSyncStatusText');
+      const act = document.getElementById('cloudSyncLastActivity');
+      if (st) {
+        st.textContent = statusText;
+        st.className = isError ? 'font-bold text-rose-700' : 'font-bold text-emerald-700';
+      }
+      if (act && activityText) {
+        act.textContent = activityText;
+      }
+    }
+
+    function applyFirestoreSnapshotData(data) {
+      if (!data || typeof data !== 'object') return;
+      isApplyingRemoteSync = true;
+      try {
+        if (Array.isArray(data.users) && data.users.length > 0) {
+          DEMO_USERS = data.users.map((u, idx) => ({
+            id: u.id || DEFAULT_DEMO_USERS[idx]?.id || `acc_${idx}`,
+            userId: String(u.userId || '').trim(),
+            password: String(u.password || ''),
+            name: u.name || DEFAULT_DEMO_USERS[idx]?.name || 'User',
+            role: u.role || DEFAULT_DEMO_USERS[idx]?.role || ''
+          }));
+          localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
+          renderQuickDemoAccounts();
+        }
+        if (Array.isArray(data.records)) {
+          sampleRecords = data.records;
+          localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
+        }
+        if (data.bills && typeof data.bills === 'object') {
+          clearingBillsMap = data.bills;
+          localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
+        }
+        if (currentUser) {
+          syncJobNumberPreviewFromForm();
+          renderSummary();
+          renderTrackerTable();
+          if (activeSheet === 'sheet2') renderClearingBillSheet();
+        }
+        setCloudStatusUI('Connected (Live Firestore)', `Synced ${sampleRecords.length} records at ${new Date().toLocaleTimeString()}`, false);
+      } finally {
+        isApplyingRemoteSync = false;
+      }
     }
 
     function openCloudSyncModal() {
       const m = document.getElementById('cloudSyncModal');
-      const st = document.getElementById('cloudSyncStatusText');
-      if (st) st.textContent = firestoreDb ? 'Connected (Live Firestore)' : 'Local Fallback Active';
+      if (firestoreDb) {
+        setCloudStatusUI('Connected (Live Firestore)', `${sampleRecords.length} local records loaded`, false);
+      } else {
+        setCloudStatusUI('Disconnected (Check Rules / Network)', 'Firestore SDK not connected', true);
+      }
       if (m) {
         m.classList.remove('hidden');
         m.classList.add('flex');
@@ -1927,8 +1989,57 @@
     }
 
     function pushLocalDataToCloud() {
-      pushStateToFirestore();
-      showToast('Synced workspace to Firebase Firestore.', 'success');
+      if (!firestoreDb) {
+        initFirebaseCloudSync();
+      }
+      if (!firestoreDb) {
+        showToast('Firestore is not connected yet. Check Rules & internet.', 'warning');
+        return;
+      }
+      firestoreDb
+        .collection(FIRESTORE_DOC_PATH.collection)
+        .doc(FIRESTORE_DOC_PATH.docId)
+        .set({
+          users: DEMO_USERS,
+          records: sampleRecords,
+          bills: clearingBillsMap,
+          updatedAt: new Date().toISOString()
+        }, { merge: true })
+        .then(() => {
+          setCloudStatusUI('Connected (Live Firestore)', `Pushed ${sampleRecords.length} records at ${new Date().toLocaleTimeString()}`, false);
+          showToast(`Pushed ${sampleRecords.length} record(s) to Firebase Cloud!`, 'success');
+        })
+        .catch((err) => {
+          setCloudStatusUI('Permission / Network Error', err?.message || 'Write failed', true);
+          showToast('Cloud push failed. Check Firestore Rules.', 'warning');
+        });
+    }
+
+    function pullLatestFromCloudNow() {
+      if (!firestoreDb) {
+        initFirebaseCloudSync();
+      }
+      if (!firestoreDb) {
+        showToast('Firestore is not connected yet.', 'warning');
+        return;
+      }
+      firestoreDb
+        .collection(FIRESTORE_DOC_PATH.collection)
+        .doc(FIRESTORE_DOC_PATH.docId)
+        .get()
+        .then((snap) => {
+          if (!snap.exists) {
+            setCloudStatusUI('Connected (Empty Cloud Doc)', 'No cloud records found yet', false);
+            showToast('Cloud document is empty. Click Push To Cloud from Firefox.', 'info');
+            return;
+          }
+          applyFirestoreSnapshotData(snap.data() || {});
+          showToast(`Pulled ${sampleRecords.length} record(s) from Firebase Cloud!`, 'success');
+        })
+        .catch((err) => {
+          setCloudStatusUI('Read Error', err?.message || 'Read failed', true);
+          showToast('Could not read from Firestore. Check Rules.', 'warning');
+        });
     }
 
     function openWebShareModal() {
@@ -2059,7 +2170,12 @@
             bills: clearingBillsMap,
             updatedAt: new Date().toISOString()
           }, { merge: true })
-          .catch(() => {});
+          .then(() => {
+            setCloudStatusUI('Connected (Live Firestore)', `Auto-saved at ${new Date().toLocaleTimeString()}`, false);
+          })
+          .catch((err) => {
+            setCloudStatusUI('Write Error', err?.message || 'Check Firestore Rules', true);
+          });
       } catch (err) {}
     }
 
@@ -2074,9 +2190,13 @@
 
     function initFirebaseCloudSync() {
       try {
-        if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.apiKey) return;
+        if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.apiKey) {
+          setCloudStatusUI('SDK Unavailable', 'Firebase script not loaded', true);
+          return;
+        }
         const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
         firestoreDb = firebase.firestore(app);
+        setCloudStatusUI('Connected (Listening...)', 'Waiting for Firestore snapshot...', false);
 
         const docRef = firestoreDb
           .collection(FIRESTORE_DOC_PATH.collection)
@@ -2086,42 +2206,18 @@
           if (!snap.exists) {
             if (sampleRecords.length > 0 || Object.keys(clearingBillsMap).length > 0) {
               pushStateToFirestore();
+            } else {
+              setCloudStatusUI('Connected (Empty Cloud Doc)', 'Ready to receive data', false);
             }
             return;
           }
-          const data = snap.data() || {};
-          isApplyingRemoteSync = true;
-          try {
-            if (Array.isArray(data.users) && data.users.length > 0) {
-              DEMO_USERS = data.users.map((u, idx) => ({
-                id: u.id || DEFAULT_DEMO_USERS[idx]?.id || `acc_${idx}`,
-                userId: String(u.userId || '').trim(),
-                password: String(u.password || ''),
-                name: u.name || DEFAULT_DEMO_USERS[idx]?.name || 'User',
-                role: u.role || DEFAULT_DEMO_USERS[idx]?.role || ''
-              }));
-              localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEMO_USERS));
-              renderQuickDemoAccounts();
-            }
-            if (Array.isArray(data.records)) {
-              sampleRecords = data.records;
-              localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(sampleRecords));
-            }
-            if (data.bills && typeof data.bills === 'object') {
-              clearingBillsMap = data.bills;
-              localStorage.setItem(STORAGE_KEYS.bills, JSON.stringify(clearingBillsMap));
-            }
-            if (currentUser) {
-              syncJobNumberPreviewFromForm();
-              renderSummary();
-              renderTrackerTable();
-              if (activeSheet === 'sheet2') renderClearingBillSheet();
-            }
-          } finally {
-            isApplyingRemoteSync = false;
-          }
-        }, () => {});
-      } catch (err) {}
+          applyFirestoreSnapshotData(snap.data() || {});
+        }, (err) => {
+          setCloudStatusUI('Listener Error', err?.message || 'Check Firestore Rules', true);
+        });
+      } catch (err) {
+        setCloudStatusUI('Init Error', err?.message || 'Failed to start Firebase', true);
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
