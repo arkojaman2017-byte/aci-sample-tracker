@@ -1794,50 +1794,6 @@
       };
       reader.readAsText(file);
     }
-        cloudDb = firebase.firestore();
-        cloudDocRef = cloudDb.collection('sample_tracker_workspace').doc('main_state');
-        cloudReady = true;
-
-        cloudDocRef.onSnapshot((doc) => {
-          if (!doc.exists) {
-            if (badge) badge.textContent = 'Cloud: Connected';
-            return;
-          }
-          const data = doc.data() || {};
-          if (Array.isArray(data.records) && data.records.length > 0) {
-            applyingRemoteSnapshot = true;
-            sampleRecords = data.records;
-            if (data.bills && typeof data.bills === 'object') {
-              clearingBillsMap = data.bills;
-            }
-            if (Array.isArray(data.users) && data.users.length > 0) {
-              usersList = data.users;
-            }
-            if (Array.isArray(data.resetRequests)) {
-              resetRequests = data.resetRequests;
-            }
-            persistAll(false);
-            applyingRemoteSnapshot = false;
-            lastCloudSyncTime = new Date().toLocaleTimeString();
-            if (badge) badge.textContent = `Cloud: Live (${lastCloudSyncTime})`;
-            if (currentUser) {
-              renderSummary();
-              renderTrackerTable();
-              renderSheet3Table();
-              if (!document.getElementById('sheet2Panel').classList.contains('hidden')) {
-                renderClearingBillSheet();
-              }
-            }
-          } else if (badge) {
-            badge.textContent = 'Cloud: Connected';
-          }
-        }, () => {
-          if (badge) badge.textContent = 'Cloud: Offline / Rules';
-        });
-      } catch (err) {
-        if (badge) badge.textContent = 'Cloud: Local Mode';
-      }
-    }
 
     function pushToCloudSilent() {
       if (!cloudReady || !cloudDocRef) return;
