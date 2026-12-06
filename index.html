@@ -1223,6 +1223,9 @@
           class="w-full rounded-lg border border-black bg-white p-2 text-[11px]"
         ></textarea>
         <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" onclick="copyLiveSyncLink()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-gray-100 border border-black cursor-pointer">
+            Copy Live Sync Link (For Firefox / Other PC)
+          </button>
           <button type="button" onclick="saveCustomFirebaseConfig()" class="btn-primary-solid px-3 py-1.5 rounded-lg text-xs font-bold bg-black text-white border border-black cursor-pointer">
             Save &amp; Connect Live
           </button>
@@ -1639,6 +1642,18 @@
     function initCloudSync() {
       const badge = document.getElementById('cloudStatusBadge');
       try {
+        // Check URL hash for shared Firebase config (?fb=...) so Firefox/other browsers auto-connect
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const fbParam = urlParams.get('fb');
+          if (fbParam) {
+            const decodedCfg = JSON.parse(atob(decodeURIComponent(fbParam)));
+            if (decodedCfg && decodedCfg.projectId && decodedCfg.apiKey) {
+              localStorage.setItem(STORAGE_KEYS.FB_CONFIG, JSON.stringify(decodedCfg));
+            }
+          }
+        } catch (e) {}
+
         if (!window.firebase || !firebase.firestore) {
           if (badge) badge.textContent = 'Cloud: Local Mode';
           return;
@@ -1675,7 +1690,7 @@
 
           cloudDocRef.onSnapshot((doc) => {
             if (!doc.exists) {
-              if (badge) badge.textContent = 'Cloud: Connected (Empty)';
+              if (badge) badge.textContent = 'Cloud: Connected';
               pushToCloudSilent();
               return;
             }
@@ -1704,8 +1719,11 @@
                   renderClearingBillSheet();
                 }
               }
-            } else if (badge) {
-              badge.textContent = 'Cloud: Connected';
+            } else {
+              if (badge) badge.textContent = 'Cloud: Connected';
+              if (sampleRecords.length > 0) {
+                pushToCloudSilent();
+              }
             }
           }, (err) => {
             if (badge) badge.textContent = 'Cloud: Rules Blocked';
@@ -1727,6 +1745,28 @@
         }
       } catch (err) {
         if (badge) badge.textContent = 'Cloud: Local Mode';
+      }
+    }
+
+    function copyLiveSyncLink() {
+      try {
+        const savedCfg = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
+        if (!savedCfg) {
+          showToast('Save your Firebase Config first, then copy the Live Sync Link.', 'warning');
+          return;
+        }
+        const encoded = encodeURIComponent(btoa(savedCfg));
+        const baseUrl = `${window.location.origin}${window.location.pathname}`;
+        const fullLink = `${baseUrl}?fb=${encoded}`;
+        const temp = document.createElement('textarea');
+        temp.value = fullLink;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast('Live Sync Link copied! Open this link in Mozilla Firefox.', 'success');
+      } catch (e) {
+        showToast('Could not generate link.', 'error');
       }
     }
 
@@ -1871,22 +1911,22 @@
       const m = document.getElementById('cloudSyncModal');
       m.classList.add('hidden');
       m.classList.remove('flex');
-    }
-
-    function updateCloudModalInfo() {
-      const el = document.getElementById('cloudSyncDetails');
-      if (!el) return;
-      el.innerHTML = `
-        <div><strong>Status:</strong> ${cloudReady ? 'Firestore Live Connected' : 'Local Browser Storage (Paste Firebase Config below for cross-device live sync)'}</div>
-        <div><strong>Records in Memory:</strong> ${sampleRecords.length}</div>
-        <div><strong>Last Sync:</strong> ${escapeHtml(lastCloudSyncTime || 'Not yet')}</div>
-      `;
-      const cfgBox = document.getElementById('customFirebaseConfigInput');
-      if (cfgBox && !cfgBox.value) {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
-          if (saved) cfgBox.value = saved;
-        } catch (e) {}
+    function switchAuthMode(mode) {
+      const loginForm = document.getElementById('loginForm');
+      const forgotForm = document.getElementById('forgotForm');
+      const tabLogin = document.getElementById('authTabLogin');
+      const tabForgot = document.getElementById('authTabForgot');
+      if (!loginForm || !forgotForm) return;
+      if (mode === 'forgot') {
+        loginForm.classList.add('hidden');
+        forgotForm.classList.remove('hidden');
+        tabForgot.className = 'py-2 rounded-lg bg-white border border-black transition cursor-pointer';
+        tabLogin.className = 'py-2 rounded-lg hover:bg-white/70 transition cursor-pointer';
+      } else {
+        forgotForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+        tabLogin.className = 'py-2 rounded-lg bg-white border border-black transition cursor-pointer';
+        tabForgot.className = 'py-2 rounded-lg hover:bg-white/70 transition cursor-pointer';
       }
     }
 
